@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-texts.js — Ozden FTP v0.1
+texts.js — Ozden FTP v0.2
 Interface labels and messages from the file service.
 
 Started Date: December 2026
@@ -17,6 +17,40 @@ SPDX-License-Identifier: Apache-2.0
 const language = new URLSearchParams(location.search).get("lang") || navigator.language;
 const isTurkish = language.toLowerCase().startsWith("tr");
 const translations = {
+    "Quick connect": "Hızlı bağlantı",
+    "Sites": "Siteler",
+    "Save site": "Siteyi kaydet",
+    "Update site": "Siteyi güncelle",
+    "Site saved": "Site kaydedildi",
+    "Delete site": "Siteyi sil",
+    "Delete site?": "Site ve kayıtlı bilgileri silinsin mi?",
+    "Private key": "Özel anahtar",
+    "Remove key": "Anahtarı kaldır",
+    "Passphrase": "Anahtar parolası",
+    "Saved in keyring": "Anahtarlıkta kayıtlı",
+    "Site name": "Site adı",
+    "Store password in the system keyring": "Parolayı sistem anahtarlığında sakla",
+    "Bookmarks": "Yer imleri",
+    "Bookmark both folders": "İki klasörü yer imlerine ekle",
+    "Delete bookmark": "Yer imini sil",
+    "Delete bookmark?": "Yer imi silinsin mi?",
+    "Verify server key": "Sunucu anahtarını doğrula",
+    "Trust and connect": "Güven ve bağlan",
+    "Compare this fingerprint with the one supplied by the server administrator.": "Bu parmak izini sunucu yöneticisinden aldığın değerle karşılaştır.",
+    "Connected. Previous folders could not be restored.": "Bağlandı. Önceki klasörler açılamadı.",
+    "Cannot read or save the site list.": "Site listesi okunamadı veya kaydedilemedi.",
+    "The system keyring is unavailable. Check access or enter a password.": "Sistem anahtarlığına erişilemiyor. İzinleri kontrol et veya parolanı gir.",
+    "Site not found.": "Site bulunamadı.",
+    "Choose a unique name.": "Kullanılmayan bir ad seç.",
+    "The server key changed. Connection blocked.": "Sunucu anahtarı değişti. Bağlantı engellendi.",
+    "Enter a password to save it.": "Önce bağlantı çubuğuna parolayı gir.",
+    "Changing this connection clears its bookmarks and saved password.": "Bağlantı bilgileri değiştiğinde yer imleri ve kayıtlı parola silinir.",
+    "Site saved, but the old keyring entry could not be removed.": "Site kaydedildi ancak eski anahtarlık kaydı silinemedi.",
+    "Cannot open the saved folders.": "Kayıtlı klasörler açılamadı.",
+    "SSH handshake failed. Check the host and port.": "SSH bağlantısı kurulamadı. Sunucuyu ve portu kontrol et.",
+    "No server fingerprint.": "Sunucunun parmak izi alınamadı.",
+    "Check the private key, passphrase and username.": "Özel anahtarı, anahtar parolasını ve kullanıcı adını kontrol et.",
+    "The server did not start SFTP.": "Sunucu SFTP oturumunu başlatamadı.",
     "Protocol": "Protokol",
     "Host": "Sunucu",
     "Port": "Port",

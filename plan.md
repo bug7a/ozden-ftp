@@ -47,3 +47,19 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS Tauri penceresinden 262.144 baytlık dosya yüklendi ve başka klasöre indirildi. İki dosya bayt bayt aynıydı.
 - Chrome üzerinde örnek verilerle Türkçe açık ve İngilizce koyu tema incelendi. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - macOS arm64 uygulama paketi oluşturuldu. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı.
+
+## 0.2 uygulama adımları · 2026-12-13
+
+- Bağlantı çubuğuna site seçimi ekle. Profil kaydında parola tutma seçeneği kapalı başlasın. Parola isteyen kullanıcı için yalnızca sistem anahtarlığını kullan.
+- Her site için son yerel ve uzak klasör çiftini hatırla. Aynı siteye ait adlandırılmış yer imleriyle iki klasöre birlikte dön.
+- SFTP için ilk bağlantıda SHA-256 parmak izini göster. Onaylanan sunucu anahtarını adres ve porta bağla. Anahtar değişirse oturumu durdur. Parola veya kullanıcının seçtiği özel anahtar dosyasıyla bağlan.
+- Yalıtılmış sunucularda ve gerçek pencerede doğrula. GitHub bağlantısını sonraya bırak.
+
+## 0.2 doğrulama kaydı · 2026-12-13
+
+- Yerel SFTP sunucusunun parmak izi sunucunun ürettiği değerle eşleşti. Parolayla yüklenen 262.144 baytlık dosya, parola korumalı Ed25519 anahtarıyla açılan ikinci oturumda indirildi. İçerik eşleşti. Klasör açma, yeniden adlandırma, silme ve çakışma denetimleri geçti.
+- macOS Anahtarlığı geçici kayıt denemesi geçti. Parola profil dosyasında yoktu. Değiştirilmiş portla yapılan isteğe parola verilmedi. Test kaydı kaldırıldı.
+- Gerçek Tauri penceresinde profil kaydetme, seçme, FTP aktarımı, yeniden bağlantı, son klasörleri geri yükleme, yer imine dönme ve profil silme doğrulandı.
+- Yerel FTP ve FTPS aktarım testleri yeniden geçti. Chrome üzerinde örnek verilerle 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema kontrol edildi.
+- Sonraki adım 3. aşama. Genel erişime açık sunucu, Windows ve Linux denemeleri henüz yapılmadı.
+- macOS arm64 için 0.2.0 paketi üretildi. Yerel imza doğrulandı. Apple dağıtım onayı alınmadı.

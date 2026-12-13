@@ -130,3 +130,67 @@ fn round_trip() {
     assert!(remote(&mut client, "").unwrap().entries.is_empty());
     client.quit().unwrap();
 }
+
+#[test]
+#[ignore = "checks/sftp.py supplies the ephemeral loopback server"]
+fn ssh_transfer() {
+    use super::sftp::Ssh;
+    use crate::sites::{Protocol, Store, Target};
+    let root = tempfile::tempdir().unwrap();
+    let store = Store::new(root.path().into());
+    let mut target = Target {
+        host: "127.0.0.1".into(),
+        port: std::env::var("OZDEN_TEST_PORT").unwrap().parse().unwrap(),
+        protocol: Protocol::Sftp,
+        key: String::new(),
+        user: "test".into(),
+    };
+    let hash = std::env::var("OZDEN_TEST_HASH").unwrap();
+    let first = Ssh::open(&store, &target, None, "loopback".into(), None);
+    assert_eq!(first.err().unwrap(), format!("VERIFY {hash}"));
+    let mut server = Ssh::open(&store, &target, None, "loopback".into(), Some(&hash)).unwrap();
+    server
+        .edit(Edit::Create {
+            name: "transfer".into(),
+        })
+        .unwrap();
+    server.browse("transfer").unwrap();
+    let name = "örnek.bin";
+    let bytes = vec![9u8; 262_144];
+    let source = root.path();
+    let destination = source.join("download");
+    fs::create_dir(&destination).unwrap();
+    fs::write(source.join(name), &bytes).unwrap();
+    server.transfer(source, name, true, false, |_| {}).unwrap();
+    assert_eq!(
+        server.transfer(source, name, true, false, |_| {}),
+        Err(CONFLICT)
+    );
+    drop(server);
+    target.key = std::env::var("OZDEN_TEST_KEY").unwrap();
+    let mut server = Ssh::open(&store, &target, None, "test-phrase".into(), None).unwrap();
+    assert_eq!(server.browse("/transfer").unwrap().entries[0].name, name);
+    server
+        .transfer(&destination, name, false, false, |_| {})
+        .unwrap();
+    assert_eq!(fs::read(destination.join(name)).unwrap(), bytes);
+    server
+        .edit(Edit::Rename {
+            name: name.into(),
+            to: "done.bin".into(),
+        })
+        .unwrap();
+    server
+        .edit(Edit::Delete {
+            name: "done.bin".into(),
+            directory: false,
+        })
+        .unwrap();
+    server.browse("..").unwrap();
+    server
+        .edit(Edit::Delete {
+            name: "transfer".into(),
+            directory: true,
+        })
+        .unwrap();
+}

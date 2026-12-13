@@ -1,6 +1,6 @@
 // Bismillah
 //
-// Ozden FTP v0.1 — Desktop window and IPC commands.
+// Ozden FTP v0.2 — Desktop window and IPC commands.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/
@@ -12,9 +12,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod files;
+mod sites;
 
+use files::sftp::Ssh;
 use files::{Edit, Listing, Login, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use sites::{Pair, Protocol, Store, Target};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -24,16 +27,49 @@ use tauri::{ipc::Channel, Manager, State};
 
 struct Session {
     local: PathBuf,
-    remote: Option<NativeTlsFtpStream>,
+    remote: Option<Remote>,
+    sites: Store,
+}
+
+enum Remote {
+    Ftp(Box<NativeTlsFtpStream>),
+    Sftp(Ssh),
+}
+
+impl Remote {
+    fn browse(&mut self, target: &str) -> Result<Listing> {
+        match self {
+            Self::Ftp(client) => files::remote(client, target),
+            Self::Sftp(client) => client.browse(target),
+        }
+    }
 }
 
 type Shared = Arc<Mutex<Session>>;
 
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Reply {
+    Folder(Listing),
+    Pair { local: Listing, remote: Listing },
+    Sites(Vec<sites::Profile>),
+    Done,
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum Request {
+    Sites {
+        op: sites::Action,
+    },
+    Visit {
+        pair: Pair,
+    },
     Connect {
-        login: Login,
+        target: Target,
+        password: String,
+        site: Option<String>,
+        approval: Option<String>,
     },
     Disconnect,
     Browse {
@@ -55,38 +91,73 @@ enum Request {
 }
 
 impl Session {
-    fn client(&mut self) -> Result<&mut NativeTlsFtpStream> {
+    fn client(&mut self) -> Result<&mut Remote> {
         self.remote.as_mut().ok_or(files::NETWORK)
     }
 
-    fn show_local(&mut self, listing: Listing) -> Result<Option<Listing>> {
+    fn show_local(&mut self, listing: Listing) -> Reply {
         self.local = files::local_path(&listing);
-        Ok(Some(listing))
+        Reply::Folder(listing)
     }
 
-    fn run(&mut self, request: Request, progress: Channel<u64>) -> Result<Option<Listing>> {
+    fn run(
+        &mut self,
+        request: Request,
+        progress: Channel<u64>,
+    ) -> std::result::Result<Reply, String> {
         match request {
-            Request::Connect { login } => {
-                let mut client = login.open()?;
-                let listing = files::remote(&mut client, "")?;
+            Request::Sites { op } => return Ok(Reply::Sites(self.sites.change(op)?)),
+            Request::Visit { pair } => {
+                if !pair.remote.starts_with('/') || !std::path::Path::new(&pair.local).is_absolute()
+                {
+                    return Err("Cannot open the saved folders.".into());
+                }
+                let local = files::local(std::path::Path::new(&pair.local))?;
+                let remote = self.client()?.browse(&pair.remote)?;
+                self.local = files::local_path(&local);
+                return Ok(Reply::Pair { local, remote });
+            }
+            Request::Connect {
+                target,
+                password,
+                site,
+                approval,
+            } => {
+                target.validate()?;
+                let mut client = if target.protocol == Protocol::Sftp {
+                    Remote::Sftp(Ssh::open(
+                        &self.sites,
+                        &target,
+                        site.as_deref(),
+                        password,
+                        approval.as_deref(),
+                    )?)
+                } else {
+                    let password = self.sites.password(site.as_deref(), &target, password)?;
+                    Remote::Ftp(Box::new(Login::from_target(target, password).open()?))
+                };
+                let listing = client.browse("")?;
                 self.remote = Some(client);
-                return Ok(Some(listing));
+                return Ok(Reply::Folder(listing));
             }
             Request::Disconnect => {
-                if let Some(mut client) = self.remote.take() {
+                if let Some(Remote::Ftp(mut client)) = self.remote.take() {
                     let _ = client.quit();
                 }
             }
-            Request::Choose { path } => return self.show_local(files::local(&path)?),
+            Request::Choose { path } => return Ok(self.show_local(files::local(&path)?)),
             Request::Browse { remote, target } => {
                 if remote {
-                    return files::remote(self.client()?, &target).map(Some);
+                    return Ok(Reply::Folder(self.client()?.browse(&target)?));
                 }
-                return self.show_local(files::open_local(&self.local, &target)?);
+                return Ok(self.show_local(files::open_local(&self.local, &target)?));
             }
             Request::Change { remote, edit } => {
                 if remote {
-                    files::edit_remote(self.client()?, edit)?;
+                    match self.client()? {
+                        Remote::Ftp(client) => files::edit_remote(client, edit)?,
+                        Remote::Sftp(client) => client.edit(edit)?,
+                    }
                 } else {
                     files::edit_local(&self.local, edit)?;
                 }
@@ -97,12 +168,20 @@ impl Session {
                 replace,
             } => {
                 let local = self.local.clone();
-                files::transfer(self.client()?, &local, &name, upload, replace, |done| {
+                let notify = |done| {
                     let _ = progress.send(done);
-                })?;
+                };
+                match self.client()? {
+                    Remote::Ftp(client) => {
+                        files::transfer(client, &local, &name, upload, replace, notify)?
+                    }
+                    Remote::Sftp(client) => {
+                        client.transfer(&local, &name, upload, replace, notify)?
+                    }
+                };
             }
         }
-        Ok(None)
+        Ok(Reply::Done)
     }
 }
 
@@ -111,14 +190,14 @@ async fn execute(
     state: State<'_, Shared>,
     request: Request,
     progress: Channel<u64>,
-) -> Result<Option<Listing>> {
+) -> std::result::Result<Reply, String> {
     let state = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = state
             .try_lock()
             .map_err(|_| "Another operation is running.")?;
         let result = session.run(request, progress);
-        if matches!(result, Err(files::NETWORK)) {
+        if matches!(&result, Err(err) if err == files::NETWORK) {
             session.remote = None;
         }
         result
@@ -153,7 +232,12 @@ fn main() {
                 });
                 PathBuf::from(std::env::var("OZDEN_TEST_FOLDER")?)
             };
+            #[cfg(not(feature = "window-check"))]
+            let sites = Store::new(app.path().app_config_dir()?);
+            #[cfg(feature = "window-check")]
+            let sites = Store::new(local.join("../settings"));
             app.manage(Arc::new(Mutex::new(Session {
+                sites,
                 local,
                 remote: None,
             })));

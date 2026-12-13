@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-app.js — Ozden FTP v0.1
+app.js — Ozden FTP v0.2
 Connection lifecycle, navigation, confirmations and single-file transfers.
 
 Started Date: December 2026
@@ -67,9 +67,11 @@ function paint() {
     app.connect.setEnabled(app.busy ? 0 : 1);
     app.dot.color = app.connected ? colors.green : colors.muted;
     app.state.plainText = tx(app.connected ? "Connected" : "Not connected");
-    const tls = app.protocol.value === "ftps";
+    const tls = app.protocol.value !== "ftp";
     app.security.plainText = tls ? "FTPS · " + tx("Explicit TLS") : tx("Plain FTP");
     app.security.textColor = tls ? colors.muted : colors.red;
+    if (app.protocol.value === "sftp") app.security.plainText = "SFTP · SSH";
+    updateSites();
     paintPane(app.local);
     paintPane(app.remote);
 }
@@ -92,6 +94,7 @@ function showFolder(pane, listing) {
 }
 
 function forgetServer() {
+    sites.active = null;
     app.connected = false;
     showFolder(app.remote, { path: "", skipped: 0, entries: [] });
 }
@@ -127,24 +130,7 @@ function toggleConnection() {
             forgetServer();
         }, "Disconnecting…");
     }
-    return work(async () => {
-        const host = app.host.getValue().trim();
-        const port = Number(app.port.getValue());
-        const user = app.username.getValue().trim();
-        const tls = app.protocol.value === "ftps";
-        if (!host || /[\s/@]/.test(host) || !user || !Number.isInteger(port) || port < 1 || port > 65535) {
-            throw new Error("Check the host, port and username.");
-        }
-        if (!tls && !(await confirmAction("Use plain FTP?",
-            tx("FTP sends your password and files without encryption."), "Connect"))) return tx("Canceled");
-        const login = { host, port, user, tls, password: app.password.getValue() };
-        app.password.setShowPassword(0);
-        app.password.setValue("");
-        const listing = await execute({ kind: "connect", login });
-        app.connected = true;
-        showFolder(app.remote, listing);
-        return user + "@" + host;
-    }, "Connecting…");
+    return work(connectSite, "Connecting…");
 }
 
 async function readPane(pane, target = "") {
@@ -154,14 +140,19 @@ async function readPane(pane, target = "") {
 
 function browse(pane, target = "") {
     if (pane.remote && !app.connected) return;
-    return work(() => readPane(pane, target));
+    return work(async () => {
+        await readPane(pane, target);
+        await rememberFolders();
+    });
 }
 
 function chooseFolder() {
     return work(async () => {
         if (!window.__TAURI__) throw new Error("Open the desktop app to manage files.");
         const path = await window.__TAURI__.dialog.open({ directory: true, multiple: false });
-        if (path) showFolder(app.local, await execute({ kind: "choose", path }));
+        if (!path) return;
+        showFolder(app.local, await execute({ kind: "choose", path }));
+        await rememberFolders();
     });
 }
 
@@ -240,5 +231,8 @@ function transfer(pane) {
 function start() {
     createWindow();
     paint();
-    browse(app.local);
+    work(async () => {
+        await readPane(app.local);
+        await siteAction({ action: "list" });
+    });
 }

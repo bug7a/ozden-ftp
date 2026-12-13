@@ -10,6 +10,9 @@
 // Licensed under the Apache License, Version 2.0
 // SPDX-License-Identifier: Apache-2.0
 
+#[path = "sftp.rs"]
+pub mod sftp;
+
 use native_tls::TlsConnector;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -123,7 +126,25 @@ fn server_error(error: FtpError) -> &'static str {
     }
 }
 
+fn connect_socket(host: &str, port: u16) -> Result<TcpStream> {
+    (host, port)
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut addresses| addresses.find_map(|addr| socket(addr).ok()))
+        .ok_or("Cannot reach the server. Check the host and port.")
+}
+
 impl Login {
+    pub fn from_target(target: crate::sites::Target, password: String) -> Self {
+        Self {
+            host: target.host,
+            port: target.port,
+            user: target.user,
+            password,
+            tls: target.protocol == crate::sites::Protocol::Ftps,
+        }
+    }
+
     pub fn open(self) -> Result<Client> {
         self.connect(TlsConnector::builder())
     }
@@ -138,11 +159,7 @@ impl Login {
         {
             return Err("Check the host, port and username.");
         }
-        let stream = (self.host.as_str(), self.port)
-            .to_socket_addrs()
-            .ok()
-            .and_then(|mut addresses| addresses.find_map(|addr| socket(addr).ok()))
-            .ok_or("Cannot reach the server. Check the host and port.")?;
+        let stream = connect_socket(&self.host, self.port)?;
         let peer = stream.peer_addr().map_err(|_| NETWORK)?;
         let mut client = Client::connect_with_stream(stream).map_err(server_error)?;
         if self.tls {
@@ -260,7 +277,12 @@ pub fn remote(client: &mut Client, target: &str) -> Result<Listing> {
     if target == ".." {
         client.cdup().map_err(server_error)?;
     } else {
-        client.cwd(leaf(target)?).map_err(server_error)?;
+        let destination = if target.starts_with('/') && valid(target) {
+            target
+        } else {
+            leaf(target)?
+        };
+        client.cwd(destination).map_err(server_error)?;
     }
     // A failed listing must not leave the visible folder pointing at another directory.
     let result = entries(client);
@@ -415,23 +437,39 @@ pub fn transfer(
         let mut data = client.retr_as_stream(name).map_err(server_error)?;
         let count = copy_stream(&mut data, &mut temporary, false, progress)?;
         data.finish().map_err(server_error)?;
-        if expected.is_some_and(|size| size as u64 != count) {
-            return Err("File size changed during transfer.");
-        }
-        if replace {
-            local_target(&path, true)?;
-            temporary.persist(&path).map_err(|_| LOCAL)?;
-        } else {
-            temporary.persist_noclobber(&path).map_err(|err| {
-                if err.error.kind() == io::ErrorKind::AlreadyExists {
-                    CONFLICT
-                } else {
-                    LOCAL
-                }
-            })?;
-        }
-        Ok(count)
+        finish_download(
+            temporary,
+            &path,
+            replace,
+            count,
+            expected.map(|size| size as u64),
+        )
     }
+}
+
+fn finish_download(
+    temporary: NamedTempFile,
+    path: &Path,
+    replace: bool,
+    count: u64,
+    expected: Option<u64>,
+) -> Result<u64> {
+    if expected.is_some_and(|size| size != count) {
+        return Err("File size changed during transfer.");
+    }
+    if replace {
+        local_target(path, true)?;
+        temporary.persist(path).map_err(|_| LOCAL)?;
+    } else {
+        temporary.persist_noclobber(path).map_err(|err| {
+            if err.error.kind() == io::ErrorKind::AlreadyExists {
+                CONFLICT
+            } else {
+                LOCAL
+            }
+        })?;
+    }
+    Ok(count)
 }
 
 #[cfg(test)]

@@ -48,7 +48,7 @@ def check(secure, window=False):
 
         server = FTPServer(("127.0.0.1", 0), Handler, ioloop=IOLoop())
         env["OZDEN_TEST_PORT"] = str(server.socket.getsockname()[1])
-        command = ["cargo", "test", "--locked", "round_trip", "--", "--ignored"]
+        command = ["cargo", "test", "--locked", "files::checks::round_trip", "--", "--exact", "--ignored"]
         if window:
             source = root / "local"
             (source / "download").mkdir(parents=True)

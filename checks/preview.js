@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-preview.js — Ozden FTP v0.1
+preview.js — Ozden FTP v0.2
 Browser-only fixture for the OzdenUI screenshot tool.
 
 Started Date: December 2026
@@ -30,10 +30,14 @@ SPDX-License-Identifier: Apache-2.0
         folder("contact.html", 4567, 19), folder("favicon.png", 44021, 22), folder("index.html", 10029, 10),
         folder("robots.txt", 96, 36), folder("sitemap.xml", 1983, 78),
     ] };
+    const sample = { name: "Portfolio", id: "sample", kept: false, last: null,
+        target: {host: "ftp.example.com", port: 22, user: "demo", protocol: "sftp", key: ""},
+        bookmarks: { "Portfolio": {local: local.path, remote: remote.path} } };
     window.__TAURI__ = { core: {
         Channel: class {},
         async invoke(command, { request, progress }) {
             if (command !== "execute") throw new Error(command);
+            if (request.kind === "sites") return [sample];
             if (request.kind === "connect") return structuredClone(remote);
             if (request.kind === "browse") return structuredClone(request.remote ? remote : local);
             if (request.kind === "transfer") {
@@ -49,8 +53,7 @@ SPDX-License-Identifier: Apache-2.0
         },
     } };
     window.preview = async function () {
-        app.host.setValue("ftp.example.com");
-        app.username.setValue("demo");
+        sites.selector.setValue("sample");
         await toggleConnection();
         app.local.table.select("index.html");
     };

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-view.js — Ozden FTP v0.1
+view.js — Ozden FTP v0.2
 The connection bar, two file tables and transfer status in OzdenUI Minimal.
 
 Started Date: December 2026
@@ -37,7 +37,10 @@ const paths = {
     more: "M5 12h.3 M12 12h.3 M19 12h.3",
     right: "M3 12h17 M14 5l7 7-7 7",
     left: "M21 12H4 M10 5l-7 7 7 7",
-    transfer: "M3 7h17l-4-4 M21 17H4l4 4",
+    trash: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
+    key: "M14 13a5.5 5.5 0 1 0-3-3l-8 8v3h4v-3h3v-2z M16 7h.1",
+    clear: "M6 6l12 12 M6 18L18 6",
+    star: "M12 2l3 6.5 7 .8-5.2 5.1 1.4 7L12 18l-6.2 3.4 1.4-7L2 9.3l7-.8z",
     lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
 };
 
@@ -74,7 +77,7 @@ function tool(key, title, action) {
 }
 
 function field(title, placeholder = "", width = "100%") {
-    const params = { styleName, titleText: tx(title), placeholder, width, required: 0, minLength: 0,
+    const params = { onChange: updateSites, styleName, titleText: tx(title), placeholder, width, required: 0, minLength: 0,
         maxLength: 255, warningText: "", rightPadding: 10 };
     let input;
     if (title === "Password") {
@@ -99,8 +102,9 @@ function connectionBar() {
             caption(tx("Protocol"));
             app.protocol = SelectBox({
                 styleName, width: 106, value: "ftps", searchable: 0, ariaLabel: tx("Protocol"),
-                options: [{ value: "ftps", label: "FTPS" }, { value: "ftp", label: "FTP" }],
-                onChange: paint,
+                options: [{ value: "ftps", label: "FTPS" }, { value: "ftp", label: "FTP" },
+                    { value: "sftp", label: "SFTP" }],
+                onChange: protocolChanged,
             });
         endGroup();
         app.host = field("Host", "ftp.example.com");
@@ -193,6 +197,7 @@ function createWindow() {
     document.documentElement.lang = isTurkish ? "tr" : "en";
     page.color = colors.paper;
     app.root = VGroup({ left: 0, top: 0, gap: 0 });
+        siteBar();
         connectionBar();
         HGroup({ grow: 1, height: 1, gap: 0, css: { minHeight: "0px" } });
             createPane(app.local);
