@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-window.js — Ozden FTP v0.3
+window.js — Ozden FTP v0.3.1
 Exercise sites and queued transfers through the desktop bridge.
 
 Started Date: December 2026
@@ -97,6 +97,35 @@ SPDX-License-Identifier: Apache-2.0
         await toggleConnection();
         await accept(deleteSite(), "Delete");
         expect(!sites.list.length, "removed site");
+        // Fail only the final listing. The queue must keep the actual transfer result.
+        const desktop = execute;
+        try {
+            for (const states of [["Done"], ["Done", "Failed"], ["Canceled"], ["Failed"]]) {
+                const lost = states.length === 1 && states[0] === "Failed";
+                app.connected = true;
+                transfers.rows = [];
+                execute = async request => {
+                    if (request.kind === "browse") throw lost ? disconnected : "Operation failed.";
+                    if (request.kind === "transfer") {
+                        const state = states[Number(request.job.name)];
+                        if (state === "Canceled") throw "Canceled";
+                        if (state === "Failed") throw "Operation failed.";
+                        return { status: "done", bytes: 1 };
+                    }
+                };
+                const rows = states.map((_, i) => ({ name: String(i), size: 1, directory: false }));
+                await work(() => startQueue(rows, true));
+                const message = app.status.elem.textContent;
+                const count = states.filter(state => state === "Done").length;
+                expect(message.includes(count + " / " + states.length), "completion count");
+                expect(message.includes(tx(lost ? disconnected : "Could not refresh the folder.")), "listing error");
+                expect(!states.includes("Failed") || message.includes(tx("failed")), "failure retained");
+                expect(!states.includes("Canceled") || message.includes(tx("Canceled")), "cancel retained");
+                expect(app.connected !== lost, "connection state");
+            }
+        } finally {
+            execute = desktop;
+        }
         await window.__TAURI__.event.emit("check-done", "pass");
     } catch (error) {
         await window.__TAURI__.event.emit("check-done", String(error));

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-app.js — Ozden FTP v0.3
+app.js — Ozden FTP v0.3.1
 Connection lifecycle, navigation, confirmations and file operations.
 
 Started Date: December 2026
@@ -169,13 +169,16 @@ function showMenu(pane, x, y) {
 }
 
 // A completed write must not be reported as failed just because the subsequent listing failed.
-async function refreshAfterWrite(pane, message) {
+async function refreshAfterWrite(pane) {
     try {
         await readPane(pane);
-        return message;
+        return "";
     } catch (error) {
-        if (String(error) === "Connection lost. Reconnect to the server.") forgetServer();
-        return tx("Done. Refresh the folder.");
+        if (String(error.message || error) === disconnected) {
+            forgetServer();
+            return tx(disconnected);
+        }
+        return tx("Could not refresh the folder.");
     }
 }
 
@@ -205,7 +208,8 @@ function edit(pane, action) {
             if (rename) request.edit.to = name;
         }
         await execute(request);
-        return refreshAfterWrite(pane, tx("Done"));
+        const warning = await refreshAfterWrite(pane);
+        return [tx("Done"), warning].filter(Boolean).join(" · ");
     });
 }
 

@@ -2629,9 +2629,10 @@ dependencies = [
 
 [[package]]
 name = "ozden-ftp"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
+ "jiff",
  "keyring",
  "native-tls",
  "serde",

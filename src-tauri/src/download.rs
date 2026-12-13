@@ -1,6 +1,6 @@
 // Bismillah
 //
-// download.rs — Ozden FTP v0.3
+// download.rs — Ozden FTP v0.3.1
 // Validate an interrupted download before asking for the remaining bytes.
 //
 // Started Date: December 2026
@@ -11,9 +11,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::*;
-use std::io::{Seek, SeekFrom};
+use std::io::Seek;
 
-const OVERLAP: u64 = 64 * 1024;
+const MIN_PARTIAL: u64 = 64 * 1024;
 pub(super) const CHANGED: &str = "Source changed. Retry from the beginning.";
 
 #[derive(PartialEq, Eq)]
@@ -62,7 +62,7 @@ impl Partial {
     }
 
     fn verify(&mut self, flow: &Flow<'_>) -> Result<bool> {
-        if self.position <= OVERLAP
+        if self.position <= MIN_PARTIAL
             || !self.identity.size.is_some_and(|size| size > self.position)
             || self.identity.modified.is_none()
         {
@@ -82,28 +82,28 @@ impl Partial {
         Ok(hash.finalize() == self.hash.clone().finalize())
     }
 
-    pub(super) fn offset(&self) -> u64 {
-        self.position.saturating_sub(OVERLAP)
-    }
-
-    pub(super) fn restart(&mut self) -> Result<()> {
-        self.file.as_file().set_len(0).map_err(|_| LOCAL)?;
-        self.file.rewind().map_err(|_| LOCAL)?;
-        self.hash = Sha256::new();
-        self.position = 0;
-        Ok(())
-    }
-
+    // File size and mtime can both survive a remote edit. Compare the entire
+    // prefix on the same stream which will supply the rest of the file.
     pub(super) fn receive(mut self, mut data: impl Read, flow: &mut Flow<'_>) -> Result<Self> {
         if self.position > 0 {
-            let offset = self.offset();
-            self.file.seek(SeekFrom::Start(offset)).map_err(|_| LOCAL)?;
-            let mut local = vec![0; OVERLAP as usize];
+            self.file.rewind().map_err(|_| LOCAL)?;
+            let mut remaining = self.position;
+            let mut last = Instant::now();
+            let mut local = vec![0; 65536];
             let mut remote = vec![0; local.len()];
-            self.file.read_exact(&mut local).map_err(|_| LOCAL)?;
-            data.read_exact(&mut remote).map_err(|_| NETWORK)?;
-            if remote != local {
-                return Err(CHANGED);
+            while remaining > 0 {
+                flow.check()?;
+                let n = remaining.min(local.len() as u64) as usize;
+                self.file.read_exact(&mut local[..n]).map_err(|_| LOCAL)?;
+                data.read_exact(&mut remote[..n]).map_err(|_| NETWORK)?;
+                if remote[..n] != local[..n] {
+                    return Err(CHANGED);
+                }
+                remaining -= n as u64;
+                if last.elapsed() >= Duration::from_millis(120) {
+                    (flow.progress)(self.position - remaining, 0);
+                    last = Instant::now();
+                }
             }
         }
         let result = flow.copy(data, &mut self.file, self.position, Some(&mut self.hash));
@@ -113,7 +113,7 @@ impl Partial {
             && self
                 .identity
                 .size
-                .is_some_and(|size| self.position > OVERLAP && self.position < size)
+                .is_some_and(|size| self.position > MIN_PARTIAL && self.position < size)
         {
             *flow.saved = Some(self);
             return Err(NETWORK);

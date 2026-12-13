@@ -1,6 +1,6 @@
 // Bismillah
 //
-// batch.rs — Ozden FTP v0.3
+// batch.rs — Ozden FTP v0.3.1
 // Expand one folder or copy one file without moving the visible panes.
 //
 // Started Date: December 2026
@@ -263,7 +263,27 @@ impl Job {
             return Err(EXISTS);
         }
         let local_time = metadata.map(|meta| meta.modified().map(seconds).unwrap_or_default());
-        let remote_time = server_file.map(|entry| entry.modified);
+        // A LIST timestamp can be rounded down to the minute or even the day.
+        // Unknown precision must disable automatic replacement in either direction.
+        let remote_time = match (&mut *remote, server_file) {
+            (Remote::Ftp(client), Some(_))
+                if local_time.is_some() && matches!(self.policy, Policy::Ask | Policy::Newer) =>
+            {
+                Some(match client.mdtm(remote_name) {
+                    Ok(date) => jiff::tz::Offset::UTC
+                        .to_timestamp(date)
+                        .ok()
+                        .and_then(|stamp| u64::try_from(stamp.as_second()).ok())
+                        .unwrap_or(0),
+                    Err(FtpError::BadResponse) => 0,
+                    Err(err) => match server_error(err) {
+                        REMOTE => 0,
+                        other => return Err(other),
+                    },
+                })
+            }
+            (_, entry) => entry.map(|entry| entry.modified),
+        };
         let (source, destination) = if self.upload {
             (local_time.ok_or(LOCAL)?, remote_time)
         } else {

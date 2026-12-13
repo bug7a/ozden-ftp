@@ -17,14 +17,14 @@ Durumu, aktarılan boyutu ve hataları pencerenin altından izleyebilirsin. Dosy
 - Birden fazla dosya veya klasör seçmek için ⌘ veya Ctrl ile tıkla. Shift ile aralık seçebilir, ⌘+A veya Ctrl+A ile görünen satırların tümünü seçebilirsin. Seçtiğin klasörün içeriği, boş alt klasörler dahil kopyalanır. Aynı adlı klasörlerin içeriği birleştirilir.
 - Bilgisayarın dosya yöneticisinden sunucu paneline bıraktığın öğeler için önce hedefi kontrol edip yüklemeyi onayla.
 - **Aktarımlar** bölümünde dosyalar sırayla işlenir. Yeni alt klasörler okundukça toplam öğe sayısı artar. Hız ve kalan süre o anda aktarılan dosyaya aittir. Ok düğmesi listeyi daraltır.
-- Aynı adlı dosya varsa varsayılan seçim **Atla** olur. **Farklı kaydet** ile yeni bir ad seçebilir, hedefin üzerine yazabilir veya yalnızca kaynak daha yeniyse kopyalayabilirsin. Tarihler bilinmiyorsa karşılaştırma yapılamaz. **Kalan çakışmalara da uygula** seçeneği yeni ad verme dışında geçerlidir.
+- Aynı adlı dosya varsa varsayılan seçim **Atla** olur. **Farklı kaydet** ile yeni bir ad seçebilir, hedefin üzerine yazabilir veya yalnızca kaynak daha yeniyse kopyalayabilirsin. FTP ve FTPS için uygulama sunucudan dosyanın değişiklik zamanını ayrıca ister. Bu bilgi alınamazsa otomatik tarih karşılaştırmasıyla üzerine yazmaz. **Kalan çakışmalara da uygula** seçeneği yeni ad verme dışında geçerlidir.
 - **Vazgeç** ile kuyruğu durdurabilirsin. Tamamlanmış kopyalar yerinde kalır. **Yeniden dene** başarısız, iptal edilmiş ve bekleyen öğeleri tekrar işler. Bağlantı koptuysa önce aynı sunucuya bağlan. Klasörler değiştiyse uygulama ilk klasör çiftine dönmek için onay ister.
 
 ### Kesilen indirme
 
-Uygulama açıkken bağlantı kesilirse son yarım indirme için geçici kopya korunabilir. Kaldığı yerden devam etmek için indirilen bölüm 64 KiB'tan büyük olmalı, sunucu dosya boyutunu ve değişiklik zamanını bildirmeli ve istenen konumdan okumaya izin vermelidir.
+Uygulama açıkken bağlantı kesilirse son yarım indirme için geçici kopya korunabilir. Kaldığı yerden devam etmek için indirilen bölüm 64 KiB'tan büyük olmalı, sunucu dosya boyutunu ve değişiklik zamanını bildirmelidir.
 
-Uygulama sunucuyu, dosya yollarını, boyutu, tarihi ve geçici kopyanın SHA-256 özetini denetler. İndirilen bölümün son 64 KiB'ını da sunucudan tekrar okuyup karşılaştırır. İçerik uyuşmazsa işlem durur. **Yeniden dene** ile baştan indirebilirsin. Devam desteği olmayan sunucularda indirme baştan başlar.
+Uygulama sunucuyu, dosya yollarını, boyutu, tarihi ve geçici kopyanın SHA-256 özetini denetler. Önceden indirilen bölümün tamamını sunucudan tekrar okuyup geçici kopyayla karşılaştırır. Bu nedenle devam işlemi ağ üzerinden tam indirme kadar veri aktarabilir. Yalnız kalan bölümü diske ekler. İçerik uyuşmazsa işlem durur ve mevcut hedef korunur. **Yeniden dene** ile baştan indirebilirsin.
 
 Kuyruğu temizlediğinde, başka bir indirme başlattığında, başka bir sunucuya bağlandığında veya uygulamayı kapattığında yarım kopya korunmaz. İptal ettiğin aktarımlar ve kesilen yüklemeler baştan başlar.
 
@@ -43,8 +43,8 @@ Kuyruğu temizlediğinde, başka bir indirme başlattığında, başka bir sunuc
 
 ## Sınırlar
 
-- 0.3 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
-- Aktarımlar geçici dosyaya yazılır. Sunucuda yükleme için dosya oluşturma ve yeniden adlandırma yetkisi gerekir. Var olan hedefin üzerine yeniden adlandırmayı reddeden sunucularda işlem durur. Bağlantı koparsa sunucuda bir `ozden-….part` dosyası kalabilir.
+- 0.3.1 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
+- Aktarımlar geçici dosyaya yazılır. Sunucuda yükleme için dosya oluşturma ve yeniden adlandırma yetkisi gerekir. SFTP sunucusu standart yeniden adlandırmayla üzerine yazmayı reddederse desteklenen sunucularda OpenSSH'in atomik değiştirme işlemi denenir. Hedef değiştirilemiyorsa **Yeniden dene** ile **Farklı kaydet** seçeneğini kullan. Bağlantı koparsa sunucuda bir `ozden-….part` dosyası kalabilir.
 - Sembolik bağlantılar ve desteklenmeyen adlar listede atlanır. Sunucu listesinin tamamı okunamazsa yeni yüklemeler durabilir. Sunucunun MLSD desteği yoksa LIST denenir.
 - Klasör aktarımında en fazla 128 üst klasör izlenir. Ağ yanıtı beklenirken iptal isteğinin uygulanması gecikebilir.
 
@@ -79,7 +79,7 @@ PYTHONPATH=.checks/ssh python3 checks/sftp.py
 
 İlk Python denemesi FTP ve FTPS için klasörleri, çakışmaları, iptali ve yarım bir indirmeyi tamamlama işlemini denetler. İkincisi gerçek Tauri penceresinde çoklu seçim, kuyruk, yeniden deneme ve iki yönlü FTP aktarımını sınar. Pencere test sonunda kapanır. Test sertifikasına yalnızca geçici Rust test bağlantısı güvenir. Sistem sertifika deposu değişmez.
 
-SFTP denemesi geçici bir sunucuda parola ve parola korumalı anahtar dosyasıyla aktarım yapar. İsteğe bağlı `cargo test --locked keyring_round_trip -- --ignored` denemesi sistem anahtarlığında tek bir rastgele test kaydı oluşturur, okur ve siler.
+SFTP denemesi geçici bir sunucuda parola ve parola korumalı anahtar dosyasıyla aktarım yapar. Var olan hedefi değiştirmeyi ve sunucu değişikliği reddettiğinde ilk içeriğin korunmasını denetler. İsteğe bağlı `cargo test --locked keyring_round_trip -- --ignored` denemesi sistem anahtarlığında tek bir rastgele test kaydı oluşturur, okur ve siler.
 
 ## Lisans
 

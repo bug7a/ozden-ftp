@@ -1,6 +1,6 @@
 // Bismillah
 //
-// sftp.rs — Ozden FTP v0.3
+// sftp.rs — Ozden FTP v0.3.1
 // SSH host verification, file operations and streaming transfers.
 //
 // Started Date: December 2026
@@ -10,6 +10,9 @@
 // Licensed under the Apache License, Version 2.0
 // SPDX-License-Identifier: Apache-2.0
 
+#[path = "replace.rs"]
+mod replace;
+
 use super::*;
 use crate::sites::{Store, Target};
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine};
@@ -17,6 +20,7 @@ use ssh2::{ErrorCode, HashType, OpenFlags, OpenType, RenameFlags, Session, Sftp}
 
 pub struct Ssh {
     channel: Sftp,
+    session: Session,
     cwd: PathBuf,
 }
 
@@ -58,7 +62,11 @@ impl Ssh {
         }
         let channel = ssh.sftp().map_err(|_| "The server did not start SFTP.")?;
         let cwd = channel.realpath(Path::new(".")).map_err(error)?;
-        Ok(Self { channel, cwd })
+        Ok(Self {
+            channel,
+            session: ssh,
+            cwd,
+        })
     }
 
     pub fn browse(&mut self, target: &str) -> Result<Listing> {
@@ -141,7 +149,6 @@ impl Ssh {
         replace: bool,
         flow: &mut Flow<'_>,
     ) -> Result<u64> {
-        use std::io::{Seek, SeekFrom};
         let remote = self.cwd.join(leaf(name)?);
         if !flow.job.upload {
             local_target(local, replace)?;
@@ -149,7 +156,7 @@ impl Ssh {
             if !stat.is_file() {
                 return Err(REMOTE);
             }
-            let mut partial = Partial::open(
+            let partial = Partial::open(
                 flow,
                 local,
                 remote.to_string_lossy().into_owned(),
@@ -157,11 +164,6 @@ impl Ssh {
                 stat.mtime.map(|time| time.to_string()),
             )?;
             let mut data = self.channel.open(&remote).map_err(error)?;
-            let offset = partial.offset();
-            if offset > 0 && data.seek(SeekFrom::Start(offset)).ok() != Some(offset) {
-                partial.restart()?;
-                data = self.channel.open(&remote).map_err(error)?;
-            }
             let partial = partial.receive(&mut data, flow)?;
             data.close().map_err(error)?;
             let end = self.channel.lstat(&remote).map_err(error)?;
@@ -201,9 +203,13 @@ impl Ssh {
             } else {
                 RenameFlags::empty()
             };
-            self.channel
-                .rename(&temporary, &remote, Some(flags))
-                .map_err(error)?;
+            match self.channel.rename(&temporary, &remote, Some(flags)) {
+                Ok(()) => (),
+                Err(err) if replace && matches!(err.code(), ErrorCode::SFTP(4 | 8 | 11)) => {
+                    replace::atomic(&self.session, &temporary, &remote, flow)?;
+                }
+                Err(err) => return Err(error(err)),
+            }
             Ok(sent)
         };
         let result = send();

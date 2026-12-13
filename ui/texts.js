@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-texts.js — Ozden FTP v0.3
+texts.js — Ozden FTP v0.3.1
 Interface labels and messages from the file service.
 
 Started Date: December 2026
@@ -48,6 +48,7 @@ const translations = {
     "Drop on the other pane": "Karşı panele bırak",
     "Desktop drop is unavailable.": "Masaüstünden sürükle bırak kullanılamıyor.",
     "Upload dropped items?": "Bırakılan öğeler yüklensin mi?",
+    "This server could not replace the file safely. Retry with Save as.": "Sunucu dosyayı güvenle değiştiremedi. Farklı kaydet ile yeniden dene.",
     "Cannot compare modification dates.": "Değişiklik tarihleri karşılaştırılamadı.",
     "Folder tree is too deep.": "Klasör iç içe geçme sınırını aşıyor.",
     "Source changed. Retry from the beginning.": "Kaynak değişti. Baştan yeniden dene.",
@@ -152,7 +153,7 @@ const translations = {
     "File size changed during transfer.": "Aktarım sırasında dosya boyutu değişti.",
     "Another operation is running.": "Başka bir işlem devam ediyor.",
     "Operation failed.": "İşlem başarısız oldu.",
-    "Done. Refresh the folder.": "İşlem tamamlandı. Klasörü yenile.",
+    "Could not refresh the folder.": "Klasör yenilenemedi.",
 };
 
 function tx(key) {

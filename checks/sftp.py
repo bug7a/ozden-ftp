@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden FTP v0.2 — Loopback SFTP check with ephemeral host and user keys.
+# Ozden FTP v0.3.1 — Loopback SFTP check with ephemeral host and user keys.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/
@@ -33,6 +33,12 @@ async def check():
         def validate_public_key(self, username, key):
             return username == "test" and key == user.convert_to_public()
 
+    class TestFiles(asyncssh.SFTPServer):
+        def posix_rename(self, oldpath, newpath):
+            if newpath.endswith(b"/keep.bin"):
+                raise asyncssh.SFTPOpUnsupported("No replacement")
+            return super().posix_rename(oldpath, newpath)
+
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "server").mkdir()
@@ -41,7 +47,7 @@ async def check():
         key.chmod(0o600)
         async with await asyncssh.create_server(
             TestServer, "127.0.0.1", 0, server_host_keys=[host],
-            sftp_factory=lambda chan: asyncssh.SFTPServer(chan, chroot=str(root / "server"))
+            sftp_factory=lambda chan: TestFiles(chan, chroot=str(root / "server"))
         ) as listener:
             env = dict(os.environ, OZDEN_TEST_PORT=str(listener.get_port()),
                        OZDEN_TEST_KEY=str(key), OZDEN_TEST_HASH=host.get_fingerprint())
@@ -50,6 +56,9 @@ async def check():
             try:
                 if await asyncio.wait_for(proc.wait(), 120):
                     raise RuntimeError("SFTP test failed")
+                site = root / "server/site"
+                assert (site / "keep.bin").read_bytes() == b"original"
+                assert not list(site.glob("ozden-*.part"))
             finally:
                 if proc.returncode is None:
                     proc.terminate()

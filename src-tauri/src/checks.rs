@@ -1,6 +1,6 @@
 // Bismillah
 //
-// checks.rs — Ozden FTP v0.3
+// checks.rs — Ozden FTP v0.3.1
 // Local checks and an opt-in loopback round trip.
 //
 // Started Date: December 2026
@@ -67,7 +67,9 @@ fn round_trip() {
         );
     }
     let client = login().connect(builder).unwrap();
-    exercise(&mut crate::Remote::Ftp(Box::new(client)));
+    let mut remote = crate::Remote::Ftp(Box::new(client));
+    check_dates(&mut remote);
+    exercise(&mut remote);
 }
 
 #[test]
@@ -178,6 +180,61 @@ fn run(remote: &mut Remote, local: &Path, job: &Job) -> Result<Outcome> {
     result
 }
 
+fn check_dates(remote: &mut Remote) {
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path();
+    let stamp: u64 = std::env::var("OZDEN_TEST_STAMP").unwrap().parse().unwrap();
+    let set_time = |name: &str, seconds: u64| {
+        let path = local.join(name);
+        fs::write(&path, b"latest local").unwrap();
+        File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
+            .unwrap();
+    };
+    let name = "timeline.txt";
+    let mut job = task(name, true);
+    set_time(name, stamp - 45);
+    assert!(
+        matches!(run(remote,local,&job),Ok(Outcome::Conflict{destination,..}) if destination==stamp)
+    );
+    job.policy = Policy::Newer;
+    for t in [stamp - 45, stamp] {
+        set_time(name, t);
+        assert!(matches!(run(remote, local, &job), Ok(Outcome::Skipped)));
+    }
+    job.upload = false;
+    for t in [stamp, stamp + 1] {
+        set_time(name, t);
+        assert!(matches!(run(remote, local, &job), Ok(Outcome::Skipped)));
+    }
+    set_time(name, stamp - 45);
+    assert!(matches!(run(remote, local, &job), Ok(Outcome::Done { .. })));
+    assert_eq!(fs::read(local.join(name)).unwrap(), b"newer remote");
+    set_time(name, stamp + 1);
+    job.upload = true;
+    assert!(matches!(run(remote, local, &job), Ok(Outcome::Done { .. })));
+    for upload in [true, false] {
+        let mut missing = task("unknown.txt", upload);
+        set_time(&missing.name, stamp + 1);
+        assert!(matches!(
+            run(remote, local, &missing),
+            Ok(Outcome::Conflict { source: 0, .. } | Outcome::Conflict { destination: 0, .. })
+        ));
+        missing.policy = Policy::Newer;
+        assert!(matches!(
+            run(remote, local, &missing),
+            Err("Cannot compare modification dates.")
+        ));
+        assert_eq!(
+            fs::read(local.join(&missing.name)).unwrap(),
+            b"latest local"
+        );
+    }
+}
+
 fn exercise(remote: &mut Remote) {
     let root = tempfile::tempdir().unwrap();
     let local = root.path();
@@ -247,32 +304,84 @@ fn exercise(remote: &mut Remote) {
             .to_string(),
     };
     remote.browse(&original).unwrap();
-    let mut saved = None;
-    let mut resumed = 0;
-    let mut flow = Flow {
-        job: &file,
-        stop: &Stop::default(),
-        server: "loopback",
-        saved: &mut saved,
-        progress: &mut |_, offset| resumed = offset,
-    };
-    let partial = Partial::open(
-        &mut flow,
-        &target,
-        format!("{}/{name}", listing.path),
-        Some(bytes.len() as u64),
-        Some(stamp),
-    )
-    .unwrap();
-    assert!(matches!(
-        partial.receive(&bytes[..200_000], &mut flow),
-        Err(NETWORK)
-    ));
-    assert!(matches!(
-        file.run(&download, remote, &mut flow),
-        Ok(Outcome::Done { bytes: 600_001 })
-    ));
-    assert_eq!(resumed, 200_000);
+    // Preserve an existing destination when the prefix differs, even if
+    // timestamps and the final 64 KiB of the partial copy match.
+    file.policy = Policy::Replace;
+    fs::write(&target, b"keep").unwrap();
+    for changed in [true, false] {
+        let mut saved = None;
+        let mut resumed = 0;
+        let mut flow = Flow {
+            job: &file,
+            stop: &Stop::default(),
+            server: "loopback",
+            saved: &mut saved,
+            progress: &mut |_, offset| resumed = offset,
+        };
+        let partial = Partial::open(
+            &mut flow,
+            &target,
+            format!("{}/{name}", listing.path),
+            Some(bytes.len() as u64),
+            Some(stamp.clone()),
+        )
+        .unwrap();
+        let mut prefix = bytes[..200_000].to_vec();
+        if changed {
+            prefix[0] = 255;
+        }
+        assert!(matches!(
+            partial.receive(&prefix[..], &mut flow),
+            Err(NETWORK)
+        ));
+        let result = file.run(&download, remote, &mut flow);
+        if changed {
+            assert!(matches!(result, Err(download::CHANGED)));
+            assert_eq!(fs::read(&target).unwrap(), b"keep");
+        } else {
+            assert!(matches!(result, Ok(Outcome::Done { bytes: 600_001 })));
+            assert_eq!(resumed, 200_000);
+        }
+    }
+    // Cancel at EOF and then immediately after validating a partial transfer.
+    assert_eq!(fs::read(&target).unwrap(), bytes);
+    fs::write(&target, b"keep").unwrap();
+    for partial_size in [0, 200_000] {
+        let stop = Stop::default();
+        let mut flow = Flow {
+            job: &file,
+            stop: &stop,
+            server: "loopback",
+            saved: &mut None,
+            progress: &mut |done, offset| {
+                if done == bytes.len() as u64 || offset > 0 {
+                    stop.cancel(file.id);
+                }
+            },
+        };
+        if partial_size > 0 {
+            let partial = Partial::open(
+                &mut flow,
+                &target,
+                format!("{}/{name}", listing.path),
+                Some(bytes.len() as u64),
+                Some(stamp.clone()),
+            )
+            .unwrap();
+            assert!(matches!(
+                partial.receive(&bytes[..partial_size], &mut flow),
+                Err(NETWORK)
+            ));
+        }
+        assert!(matches!(
+            file.run(&download, remote, &mut flow),
+            Err(CANCELED)
+        ));
+        assert_eq!(remote.browse("").unwrap().path, original);
+        assert_eq!(fs::read(&target).unwrap(), b"keep");
+    }
+    run(remote, &download, &file).unwrap();
+    file.policy = Policy::Ask;
     assert_eq!(fs::read(&target).unwrap(), bytes);
     assert!(matches!(
         run(remote, &download, &file),
@@ -309,13 +418,24 @@ fn exercise(remote: &mut Remote) {
     assert_eq!(fs::read(&target).unwrap(), old);
     file.name = name.into();
     file.save_as = None;
-    if matches!(remote, Remote::Ftp(_)) {
-        file.upload = true;
-        fs::write(local.join("site").join(name), b"changed").unwrap();
-        run(remote, local, &file).unwrap();
-        file.upload = false;
-        run(remote, &download, &file).unwrap();
-        assert_eq!(fs::read(&target).unwrap(), b"changed");
+    file.upload = true;
+    fs::write(local.join("site").join(name), b"changed").unwrap();
+    run(remote, local, &file).unwrap();
+    file.upload = false;
+    run(remote, &download, &file).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"changed");
+    if matches!(remote, Remote::Sftp(_)) {
+        let mut keep = task("keep.bin", true);
+        keep.parents = file.parents.clone();
+        let path = local.join("site/keep.bin");
+        fs::write(&path, b"original").unwrap();
+        run(remote, local, &keep).unwrap();
+        fs::write(&path, b"refused").unwrap();
+        keep.policy = Policy::Replace;
+        assert!(matches!(
+            run(remote, local, &keep),
+            Err("This server could not replace the file safely. Retry with Save as.")
+        ));
     }
     file.parents = vec!["..".into()];
     assert!(run(remote, &download, &file).is_err());
@@ -337,7 +457,7 @@ fn interrupted_download() {
         server: "loopback",
     };
     let bytes = vec![57u8; 400_000];
-    for mode in ["changed", "corrupt", "resume"] {
+    for mode in ["changed", "boundary", "corrupt", "resume"] {
         let _ = flow.saved.take();
         let open = |flow: &mut Flow<'_>| {
             Partial::open(
@@ -357,22 +477,20 @@ fn interrupted_download() {
         assert!(flow.saved.is_some());
         if mode == "corrupt" {
             fs::write(flow.saved.as_ref().unwrap().test_path(), b"bad").unwrap();
-            assert_eq!(open(&mut flow).offset(), 0);
+            assert_eq!(open(&mut flow).test_path().metadata().unwrap().len(), 0);
             continue;
         }
         let resumed = open(&mut flow);
-        let offset = resumed.offset() as usize;
-        assert_eq!(offset, 200_000 - 65536);
-        let mut tail = bytes[offset..].to_vec();
-        if mode == "changed" {
-            tail[0] = 0;
+        let mut stream = bytes.clone();
+        if mode == "changed" || mode == "boundary" {
+            stream[if mode == "changed" { 0 } else { 199_999 }] = 0;
             assert!(matches!(
-                resumed.receive(&tail[..], &mut flow),
+                resumed.receive(&stream[..], &mut flow),
                 Err(download::CHANGED)
             ));
             assert!(!path.exists());
         } else {
-            let received = resumed.receive(&tail[..], &mut flow).unwrap();
+            let received = resumed.receive(&stream[..], &mut flow).unwrap();
             received.finish(false, &flow).unwrap();
             assert_eq!(fs::read(&path).unwrap(), bytes);
         }

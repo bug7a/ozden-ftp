@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-queue.js — Ozden FTP v0.3
+queue.js — Ozden FTP v0.3.1
 Serial transfer queue and conflict handling for both panes.
 
 Started Date: December 2026
@@ -122,6 +122,7 @@ function paintQueue() {
 function reportBytes(item, done, offset = 0) {
     if (item !== transfers.current || transfers.canceled) return;
     item.done = done;
+    if (offset > 0 && done === offset) item.start = performance.now();
     const elapsed = (performance.now() - item.start) / 1000;
     if (elapsed > 0.2 && done > offset) {
         const rate = (done - offset) / elapsed;
@@ -249,17 +250,21 @@ async function runQueue() {
             }
         }
         const destination = view.upload ? app.remote : app.local;
-        warning = await refreshAfterWrite(destination, "");
+        warning = await refreshAfterWrite(destination);
     } finally {
         view.running = false;
         view.table.updateRows(view.rows.map(queueRow));
         paintQueue();
     }
-    if (warning) return warning;
-    if (view.canceled) return tx("Canceled");
+    // A failed refresh adds context, it cannot change any transfer outcome.
     const failure = view.rows.find(row => row.error);
-    if (failure) throw new Error(failure.job.name + " · " + tx(failure.error));
-    return tx("Transfers") + " · " + view.summary.elem.textContent;
+    const details = [tx("Transfers"), view.summary.elem.textContent];
+    if (view.canceled) details.push(tx("Canceled"));
+    if (warning) details.push(warning);
+    else if (failure) details.push(failure.job.name, tx(failure.error));
+    const message = details.join(" · ");
+    if (failure || warning) throw new Error(message);
+    return message;
 }
 
 async function startQueue(entries, upload, externalPaths = []) {

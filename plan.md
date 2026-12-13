@@ -79,3 +79,9 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Chrome üzerinde örnek kuyrukla 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema incelendi. Rust testleri, biçim denetimi, Clippy ve JavaScript sözdizimi denetimi geçti.
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
+
+## 0.3.1 düzeltmeleri · 2026-12-13
+
+- [Hata raporundaki](hata-raporu.md) beş sorunu giderdik. Dosya zamanını doğrulama, yarım indirmenin tamamını karşılaştırma, SFTP üzerinde hedefi koruyarak değiştirme, indirmeyi iptal etme ve doğru kuyruk sonucunu gösterme için testler eklendi.
+- Yerel FTP, FTPS ve SFTP testleri, Tauri pencere denemesi, Rust testleri, Clippy ve JavaScript sözdizimi denetimleri geçti. Genel erişime açık sunucu ile Windows ve Linux denemeleri bekliyor.
+- macOS arm64 paketi oluşturuldu ve bu bilgisayara kuruldu. Uygulama açıldı. Yerel imza, logo ve tek Dock kaydı doğrulandı. Apple dağıtım onayı alınmadı.

@@ -2,9 +2,19 @@
 
 13 Aralık 2026 · macOS arm64 · İncelenen sürüm `b9e7b8f`
 
-**Karar önerisi** — İlk iki hata dosya içeriğini kaybettirebildiği için düzeltilmeden sürüm dağıtılmamalı. Diğer üç hata temel aktarım işlemlerini veya sonuç bildirimini etkiliyor. Beş bulgu da yeniden üretildi. Hiçbir düzeltme uygulanmadı.
+**Durum · 0.3.1** — Kullanıcı onayından sonra beş hata düzeltildi. Yerel testlerin ardından yeni sürüm bu Mac’e kuruldu. Aşağıdaki bulgular ve geçici önlemler 0.3.0 sürümüne ait. Kaynak satır numaraları inceleme sırasındaki `b9e7b8f` kaydını gösterir.
 
-## Şimdilik nasıl kullanmalı?
+## 0.3.1 doğrulaması
+
+1. FTP ve FTPS üzerinde `MDTM` ile dosyanın zamanı alındı. Aynı dakika içinde 45 saniye daha eski kaynak ve eşit tarihli kaynak atlandı. Daha yeni kaynak kopyalandı. Zaman sorgusu reddedilince iki yönde de otomatik üzerine yazma engellendi.
+2. FTP, FTPS ve SFTP üzerinde ilk baytı farklı 200.000 baytlık yarım kopya reddedildi. Önceden var olan hedef korundu. Doğru kopyayla devam edildiğinde 600.001 baytlık sonuç kaynakla eşleşti. Önceden alınan bölümün tamamı tekrar okunduğu için ağ trafiği artabilir.
+3. AsyncSSH üzerinde aynı adlı dosya değiştirildi ve geri indirilen içerik doğrulandı. Ayrı denemede sunucu değiştirmeyi reddetti. Asıl dosya yerinde kaldı ve test klasöründe geçici yükleme dosyası kalmadı.
+4. İndirme sürerken ve son ilerleme bildiriminde verilen iptal istekleri hedefi değiştirmedi. Üç protokolde de ilk klasöre geri dönüldü ve aynı bağlantı üzerinden bir sonraki dosya indirildi.
+5. Tauri penceresinde kontrollü hata yanıtlarıyla tam başarı, kısmi başarı, iptal ve tam başarısızlık sonrasında listeleme hatası denendi. Chrome üzerinde Türkçe ve İngilizce görünüm kontrol edildi. Başarısızlık artık durum çubuğunda doğru görünüyor.
+
+[Dosya testleri](src-tauri/src/checks.rs) · [Pencere testleri](checks/window.js) · [SFTP değiştirme işlemi](src-tauri/src/replace.rs)
+
+## 0.3.0 için geçici önlemler
 
 - FTP veya FTPS kullanırken **Yalnızca kaynak daha yeniyse kopyala** seçeneği yerine **Farklı kaydet** ile ayrı bir kopya oluştur. İki dosyayı kontrol etmeden birinin üzerine yazma.
 - Bağlantı koptuysa kuyruğu temizleyip indirmeyi baştan başlat. Kuyruğu temizlemek yarım kopyayı ve bekleyen işlerin listesini kaldırır. Önce bekleyenleri not et.
@@ -70,4 +80,4 @@
 - Uygulama koduyla aynı Rust dosyalarını kullanan yalıtılmış proje kopyasında test senaryoları genişletildi. Üretim kodunda değişiklik yapılmadı. Denemelerde proje testlerindeki geçici klasörler ve yalnızca bu bilgisayardan erişilen sunucular kullanıldı.
 - FTP ve FTPS için pyftpdlib 2.2.0, SFTP için AsyncSSH 2.24.2 kullanıldı. İkinci denemede yarım dosya hazırlanıp kalan bölüm gerçek yerel bağlantı üzerinden alındı. Dördüncü denemede iptal zamanı test tarafından belirlendi. Beşinci deneme Chrome üzerinden kontrollü yanıtlarla yapıldı.
 - Bu rapor dosya aktarımı ve arayüz sonuçlarına odaklanır. Genel erişime açık sunucular, fiziksel ağ kesintisi, Windows ve Linux denenmedi.
-- Önerilen sıra önce 1 ve 2, ardından 3, 4 ve 5. Düzeltmeler, yeni sürümün paketlenmesi ve kurulu uygulamanın değiştirilmesi kullanıcı onayını bekliyor.
+- İlk inceleme ile sonrasındaki düzeltmeler ayrı Git kayıtlarında tutuldu.

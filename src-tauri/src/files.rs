@@ -1,6 +1,6 @@
 // Bismillah
 //
-// files.rs — Ozden FTP v0.3
+// files.rs — Ozden FTP v0.3.1
 // One passive session and local file operations for the two panes.
 //
 // Started Date: December 2026
@@ -413,43 +413,18 @@ fn transfer(
     let size = client.size(name).ok().map(|value| value as u64);
     let stamp = client.mdtm(name).ok().map(|date| date.to_string());
     let source = format!("{}/{}", client.pwd().map_err(server_error)?, name);
-    let mut partial = Partial::open(flow, path, source, size, stamp.clone())?;
-    let offset = partial.offset();
-    if offset > 0 {
-        let supported = client.feat().is_ok_and(|features| {
-            features.iter().any(|(key, value)| {
-                key.eq_ignore_ascii_case("REST")
-                    && value
-                        .as_ref()
-                        .is_some_and(|mode| mode.eq_ignore_ascii_case("STREAM"))
-            })
-        });
-        if supported {
-            // Some servers advertise REST but reject it for individual files.
-            let start = usize::try_from(offset).map_err(|_| LOCAL)?;
-            match client.resume_transfer(start).map_err(server_error) {
-                Ok(()) => (),
-                Err(REMOTE) => partial.restart()?,
-                Err(error) => return Err(error),
-            }
-        } else {
-            partial.restart()?;
-        }
-    }
-    let mut data = match client.retr_as_stream(name) {
-        Err(FtpError::UnexpectedResponse(_)) if partial.offset() > 0 => {
-            partial.restart()?;
-            client.retr_as_stream(name).map_err(server_error)?
-        }
-        result => result.map_err(server_error)?,
-    };
+    let partial = Partial::open(flow, path, source, size, stamp.clone())?;
+    let mut data = client.retr_as_stream(name).map_err(server_error)?;
     let received = partial.receive(&mut data, flow);
-    if matches!(received, Err(CANCELED | download::CHANGED)) {
-        let _ = client.abort(data);
-        return received.map(|_| 0);
+    // Closing the data socket also stops an early download. Consume exactly
+    // its completion reply. A separate ABOR after EOF leaves an extra reply.
+    match data.finish() {
+        Ok(()) => (),
+        Err(FtpError::UnexpectedResponse(reply))
+            if received.is_err() && reply.status.code() == 426 => {}
+        Err(err) => return Err(server_error(err)),
     }
     let partial = received?;
-    data.finish().map_err(server_error)?;
     if stamp.is_some() && client.mdtm(name).ok().map(|date| date.to_string()) != stamp {
         return Err(download::CHANGED);
     }

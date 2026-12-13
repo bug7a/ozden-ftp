@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden FTP v0.1 — Isolated FTP/FTPS integration check.
+# Ozden FTP v0.3.1 — Isolated FTP/FTPS integration check.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/
@@ -29,7 +29,21 @@ def check(secure, window=False):
         env = dict(os.environ)
         env.pop("OZDEN_TEST_CERT", None)
 
+        if not window:
+            stamp = int(time.time() // 60 - 5) * 60 + 55
+            env["OZDEN_TEST_STAMP"] = str(stamp)
+            for name in ("timeline.txt", "unknown.txt"):
+                path = root / "data" / name
+                path.write_bytes(b"newer remote")
+                os.utime(path, (stamp, stamp))
+
         class Handler(TLS_FTPHandler if secure else FTPHandler):
+            def ftp_MDTM(self, path):
+                if Path(path).name == "unknown.txt":
+                    self.respond("502 No file timestamp.")
+                    return
+                return super().ftp_MDTM(path)
+
             authorizer = DummyAuthorizer()
             authorizer.add_user("test", "loopback", str(root / "data"), perm="elradfmw")
 
@@ -73,6 +87,10 @@ def check(secure, window=False):
                 finally:
                     if process.poll() is None:
                         process.terminate()
+            if not window:
+                assert (root / "data/timeline.txt").read_bytes() == b"latest local"
+                assert (root / "data/unknown.txt").read_bytes() == b"newer remote"
+                assert not list((root / "data").rglob("ozden-*.part"))
             if window:
                 if (source / "download" / "örnek.bin").read_bytes() != content:
                     raise ValueError("Desktop transfer changed the file")
