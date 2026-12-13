@@ -1,8 +1,8 @@
 /* Bismillah */
 
 /*
-window.js — Ozden FTP v0.2
-Run one upload and one download through the real desktop bridge.
+window.js — Ozden FTP v0.3
+Exercise sites and queued transfers through the desktop bridge.
 
 Started Date: December 2026
 Webpage: https://bug7a.github.io/
@@ -50,10 +50,40 @@ SPDX-License-Identifier: Apache-2.0
         expect(app.connected && !app.password.getValue(), "login");
         await transfer(app.local);
         expect(app.remote.table.select(name), "upload");
+        await accept(transfer(app.local), "Continue");
+        expect(transfers.rows[0].state === "Skipped", "default conflict action");
+        await accept(transfer(app.local), "Cancel queue");
+        expect(transfers.rows[0].state === "Canceled", "cancel queue");
+        await accept(retryQueue(), "Continue");
+        expect(transfers.rows[0].state === "Skipped", "retry canceled queue");
+        app.local.filter.setValue("batch-");
+        app.local.table.selectAll();
+        expect(selection(app.local).length === 2, "filtered selection");
+        const first = app.local.table.getRow("batch-assets").elem;
+        const target = app.remote.table.elem.getBoundingClientRect();
+        const source = first.getBoundingClientRect();
+        const pointer = (element, type, rect) => element.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, isPrimary: true, pointerId: 1, buttons: type === "pointerup" ? 0 : 1,
+            clientX: rect.left + 20, clientY: rect.top + 12,
+        }));
+        pointer(first, "pointerdown", source);
+        pointer(app.remote.table.elem, "pointermove", target);
+        pointer(app.remote.table.elem, "pointerup", target);
+        while (app.busy) await wait();
+        expect(transfers.rows.length === 4 && transfers.rows.every(row => row.state === "Done"), "folder drop");
+        await accept(dropFiles([startFolders.local + "/drop.bin"]), "Upload");
+        expect(app.remote.table.select("drop.bin"), "external path");
+        expect(app.remote.table.select(name), "download selection");
         await browse(app.local, "download");
         expect(app.local.table.shownRows.length === 0, "empty local directory");
         await transfer(app.remote);
         expect(app.local.table.select(name), "download");
+        app.remote.filter.setValue("batch-");
+        app.remote.table.selectAll();
+        await transfer(app.remote);
+        expect(transfers.rows.length === 4 && transfers.rows.every(row => row.state === "Done"), "batch download");
+        expect(app.local.table.select("batch-assets"), "downloaded folder");
+        await clearQueue();
         await toggleConnection();
         expect(!app.connected, "disconnect");
         await browse(app.local, "..");

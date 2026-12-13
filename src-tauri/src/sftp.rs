@@ -1,6 +1,6 @@
 // Bismillah
 //
-// sftp.rs — Ozden FTP v0.2
+// sftp.rs — Ozden FTP v0.3
 // SSH host verification, file operations and streaming transfers.
 //
 // Started Date: December 2026
@@ -134,27 +134,41 @@ impl Ssh {
         .map_err(error)
     }
 
-    pub fn transfer(
+    pub(super) fn transfer(
         &self,
-        folder: &Path,
+        local: &Path,
         name: &str,
-        upload: bool,
         replace: bool,
-        progress: impl FnMut(u64),
+        flow: &mut Flow<'_>,
     ) -> Result<u64> {
-        let local = folder.join(leaf(name)?);
-        let remote = self.cwd.join(name);
-        if !upload {
-            local_target(&local, replace)?;
+        use std::io::{Seek, SeekFrom};
+        let remote = self.cwd.join(leaf(name)?);
+        if !flow.job.upload {
+            local_target(local, replace)?;
             let stat = self.channel.lstat(&remote).map_err(error)?;
             if !stat.is_file() {
                 return Err(REMOTE);
             }
-            let mut temporary = NamedTempFile::new_in(folder).map_err(|_| LOCAL)?;
+            let mut partial = Partial::open(
+                flow,
+                local,
+                remote.to_string_lossy().into_owned(),
+                stat.size,
+                stat.mtime.map(|time| time.to_string()),
+            )?;
             let mut data = self.channel.open(&remote).map_err(error)?;
-            let count = copy_stream(&mut data, &mut temporary, false, progress)?;
+            let offset = partial.offset();
+            if offset > 0 && data.seek(SeekFrom::Start(offset)).ok() != Some(offset) {
+                partial.restart()?;
+                data = self.channel.open(&remote).map_err(error)?;
+            }
+            let partial = partial.receive(&mut data, flow)?;
             data.close().map_err(error)?;
-            return finish_download(temporary, &local, replace, count, stat.size);
+            let end = self.channel.lstat(&remote).map_err(error)?;
+            if stat.size != end.size || stat.mtime != end.mtime {
+                return Err(download::CHANGED);
+            }
+            return partial.finish(replace, flow);
         }
         if !local.symlink_metadata().map_err(|_| LOCAL)?.is_file() {
             return Err(LOCAL);
@@ -175,12 +189,13 @@ impl Ssh {
             )
             .map_err(error)?;
         let send = || -> Result<u64> {
-            let sent = copy_stream(source, &mut data, true, progress)?;
+            let sent = flow.copy(source, &mut data, 0, None)?;
             data.close().map_err(error)?;
             if sent != expected {
                 return Err("File size changed during transfer.");
             }
             self.destination(&remote, replace)?;
+            flow.check()?;
             let flags = if replace {
                 RenameFlags::OVERWRITE
             } else {

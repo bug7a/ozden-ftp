@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-texts.js — Ozden FTP v0.2
+texts.js — Ozden FTP v0.3
 Interface labels and messages from the file service.
 
 Started Date: December 2026
@@ -17,6 +17,40 @@ SPDX-License-Identifier: Apache-2.0
 const language = new URLSearchParams(location.search).get("lang") || navigator.language;
 const isTurkish = language.toLowerCase().startsWith("tr");
 const translations = {
+    "selected": "seçili",
+    "Waiting": "Bekliyor",
+    "Transferring": "Aktarılıyor",
+    "Direction": "Yön",
+    "Status": "Durum",
+    "Retry": "Yeniden dene",
+    "Show or hide transfers": "Aktarımları göster veya gizle",
+    "Clear transfers": "Aktarımları temizle",
+    "Remaining": "Kalan",
+    "/s": "/sn",
+    "failed": "başarısız",
+    "File exists": "Aynı adlı dosya var",
+    "Source": "Kaynak",
+    "Destination": "Hedef",
+    "Action": "İşlem",
+    "Skip": "Atla",
+    "Skipped": "Atlandı",
+    "Save as": "Farklı kaydet",
+    "Only if newer": "Yalnızca kaynak daha yeniyse kopyala",
+    "Apply to remaining conflicts": "Kalan çakışmalara da uygula",
+    "Cancel queue": "Kuyruğu iptal et",
+    "Continue": "Devam et",
+    "Discard unfinished transfers?": "Yarım kalan aktarımlar kaldırılsın mı?",
+    "The new queue replaces the old one.": "Yeni kuyruk öncekinin yerini alacak.",
+    "Cancel after this file": "Bu dosyadan sonra iptal edilecek",
+    "Reconnect to the same server to retry.": "Yeniden denemek için aynı sunucuya bağlan.",
+    "Return to the original folders?": "Aktarımın başladığı klasörlere dönülsün mü?",
+    "Partial downloads will be removed.": "Yarım kalan geçici indirmeler silinecek.",
+    "Drop on the other pane": "Karşı panele bırak",
+    "Desktop drop is unavailable.": "Masaüstünden sürükle bırak kullanılamıyor.",
+    "Upload dropped items?": "Bırakılan öğeler yüklensin mi?",
+    "Cannot compare modification dates.": "Değişiklik tarihleri karşılaştırılamadı.",
+    "Folder tree is too deep.": "Klasör iç içe geçme sınırını aşıyor.",
+    "Source changed. Retry from the beginning.": "Kaynak değişti. Baştan yeniden dene.",
     "Quick connect": "Hızlı bağlantı",
     "Sites": "Siteler",
     "Save site": "Siteyi kaydet",

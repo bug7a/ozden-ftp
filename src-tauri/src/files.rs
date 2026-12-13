@@ -1,6 +1,6 @@
 // Bismillah
 //
-// files.rs — Ozden FTP v0.1
+// files.rs — Ozden FTP v0.3
 // One passive session and local file operations for the two panes.
 //
 // Started Date: December 2026
@@ -10,6 +10,13 @@
 // Licensed under the Apache License, Version 2.0
 // SPDX-License-Identifier: Apache-2.0
 
+#[path = "batch.rs"]
+pub mod batch;
+#[path = "download.rs"]
+mod download;
+use batch::{Flow, CANCELED};
+pub use download::Partial;
+use sha2::{Digest, Sha256};
 #[path = "sftp.rs"]
 pub mod sftp;
 
@@ -362,64 +369,35 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     .map_err(server_error)
 }
 
-fn copy_stream(
-    mut source: impl Read,
-    mut destination: impl Write,
-    upload: bool,
-    mut progress: impl FnMut(u64),
-) -> Result<u64> {
-    let mut buffer = vec![0; 128 * 1024];
-    let mut sent = 0;
-    let mut last = Instant::now();
-    loop {
-        let count = source
-            .read(&mut buffer)
-            .map_err(|_| if upload { LOCAL } else { NETWORK })?;
-        if count == 0 {
-            break;
-        }
-        destination
-            .write_all(&buffer[..count])
-            .map_err(|_| if upload { NETWORK } else { LOCAL })?;
-        sent += count as u64;
-        if last.elapsed() >= Duration::from_millis(120) {
-            progress(sent);
-            last = Instant::now();
-        }
-    }
-    destination
-        .flush()
-        .map_err(|_| if upload { NETWORK } else { LOCAL })?;
-    progress(sent);
-    Ok(sent)
-}
-
-pub fn transfer(
+fn transfer(
     client: &mut Client,
-    folder: &Path,
+    path: &Path,
     name: &str,
-    upload: bool,
     replace: bool,
-    progress: impl FnMut(u64),
+    flow: &mut Flow<'_>,
 ) -> Result<u64> {
-    let path = folder.join(leaf(name)?);
-    if upload {
+    if flow.job.upload {
         if !path.symlink_metadata().map_err(|_| LOCAL)?.is_file() {
             return Err(LOCAL);
         }
-        let source = File::open(&path).map_err(|_| LOCAL)?;
+        let source = File::open(path).map_err(|_| LOCAL)?;
         let expected = source.metadata().map_err(|_| LOCAL)?.len();
         remote_target(client, name, replace)?;
-        // A failed upload must leave the original file in place.
         let temporary = format!("ozden-{}.part", uuid::Uuid::new_v4());
         let send = |client: &mut Client| -> Result<u64> {
             let mut data = client.put_with_stream(&temporary).map_err(server_error)?;
-            let sent = copy_stream(source, &mut data, true, progress)?;
+            let sent = flow.copy(source, &mut data, 0, None);
+            if matches!(sent, Err(CANCELED)) {
+                let _ = data.finish();
+                return Err(CANCELED);
+            }
+            let sent = sent?;
             data.finish().map_err(server_error)?;
             if expected != sent {
                 return Err("File size changed during transfer.");
             }
             remote_target(client, name, replace)?;
+            flow.check()?;
             client
                 .rename(temporary.as_str(), name)
                 .map_err(server_error)?;
@@ -429,22 +407,53 @@ pub fn transfer(
         if result.is_err() {
             let _ = client.rm(&temporary);
         }
-        result
-    } else {
-        local_target(&path, replace)?;
-        let expected = client.size(name).ok();
-        let mut temporary = NamedTempFile::new_in(folder).map_err(|_| LOCAL)?;
-        let mut data = client.retr_as_stream(name).map_err(server_error)?;
-        let count = copy_stream(&mut data, &mut temporary, false, progress)?;
-        data.finish().map_err(server_error)?;
-        finish_download(
-            temporary,
-            &path,
-            replace,
-            count,
-            expected.map(|size| size as u64),
-        )
+        return result;
     }
+    local_target(path, replace)?;
+    let size = client.size(name).ok().map(|value| value as u64);
+    let stamp = client.mdtm(name).ok().map(|date| date.to_string());
+    let source = format!("{}/{}", client.pwd().map_err(server_error)?, name);
+    let mut partial = Partial::open(flow, path, source, size, stamp.clone())?;
+    let offset = partial.offset();
+    if offset > 0 {
+        let supported = client.feat().is_ok_and(|features| {
+            features.iter().any(|(key, value)| {
+                key.eq_ignore_ascii_case("REST")
+                    && value
+                        .as_ref()
+                        .is_some_and(|mode| mode.eq_ignore_ascii_case("STREAM"))
+            })
+        });
+        if supported {
+            // Some servers advertise REST but reject it for individual files.
+            let start = usize::try_from(offset).map_err(|_| LOCAL)?;
+            match client.resume_transfer(start).map_err(server_error) {
+                Ok(()) => (),
+                Err(REMOTE) => partial.restart()?,
+                Err(error) => return Err(error),
+            }
+        } else {
+            partial.restart()?;
+        }
+    }
+    let mut data = match client.retr_as_stream(name) {
+        Err(FtpError::UnexpectedResponse(_)) if partial.offset() > 0 => {
+            partial.restart()?;
+            client.retr_as_stream(name).map_err(server_error)?
+        }
+        result => result.map_err(server_error)?,
+    };
+    let received = partial.receive(&mut data, flow);
+    if matches!(received, Err(CANCELED | download::CHANGED)) {
+        let _ = client.abort(data);
+        return received.map(|_| 0);
+    }
+    let partial = received?;
+    data.finish().map_err(server_error)?;
+    if stamp.is_some() && client.mdtm(name).ok().map(|date| date.to_string()) != stamp {
+        return Err(download::CHANGED);
+    }
+    partial.finish(replace, flow)
 }
 
 fn finish_download(

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-view.js — Ozden FTP v0.2
+view.js — Ozden FTP v0.3
 The connection bar, two file tables and transfer status in OzdenUI Minimal.
 
 Started Date: December 2026
@@ -32,6 +32,7 @@ const paths = {
     add: "M2 6Q2 4 4 4h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z M12 10.5v6 M9 13.5h6",
     file: "M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4",
     code: "M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16",
+    down: "M5 9l7 7 7-7",
     up: "M5 11l7-7 7 7 M12 5v15",
     refresh: "M20 5v6h-6 M20 11a8 8 0 1 0-2 7",
     more: "M5 12h.3 M12 12h.3 M19 12h.3",
@@ -131,7 +132,7 @@ function fileNameCell(cell, name, row) {
 
 function fileTable(pane) {
     const table = DataTable({
-        styleName, width: "100%", height: 1, grow: 1, idKey: "name", rowHeight: 32,
+        styleName, width: "100%", height: 1, grow: 1, idKey: "name", multiple: 1, rowHeight: 32,
         emptyText: tx("Folder is empty"), noResultText: tx("No matches"),
         style: { box: { border: 0, round: 0 }, titleRow: { color: colors.strip } },
         columns: [
@@ -157,7 +158,7 @@ function createPane(pane) {
     const side = pane.remote ? "Server" : "Computer";
     const direction = pane.remote ? "Download" : "Upload";
     pane.menu = ContextMenu({ styleName, items: [] });
-    VGroup({ width: 1, grow: 1, gap: 0, css: { minWidth: "0px" } });
+    pane.panel = VGroup({ width: 1, grow: 1, gap: 0, css: { minWidth: "0px" } });
         HGroup({ height: 52, padding: [14, 0], gap: 9, shrink: 0, align: "left center" });
             mark(pane.remote ? "server" : "computer", colors.text, 18);
             stretchLabel(tx(side), { bold: 1, fontSize: 14, textColor: colors.text });
@@ -196,7 +197,7 @@ function createPane(pane) {
 function createWindow() {
     document.documentElement.lang = isTurkish ? "tr" : "en";
     page.color = colors.paper;
-    app.root = VGroup({ left: 0, top: 0, gap: 0 });
+    app.root = VGroup({ left: 0, top: 0, gap: 0, align: "left top" });
         siteBar();
         connectionBar();
         HGroup({ grow: 1, height: 1, gap: 0, css: { minHeight: "0px" } });
@@ -204,6 +205,7 @@ function createWindow() {
             Box({ width: 1, height: "100%", color: colors.line, shrink: 0 });
             createPane(app.remote);
         endGroup();
+        createQueue();
         app.progress = Box({ height: 2, width: "0%", shrink: 0, color: colors.green });
         HGroup({ height: 35, padding: [14, 0], gap: 8, align: "left center", shrink: 0,
             color: colors.strip, css: { borderTop: rule } });

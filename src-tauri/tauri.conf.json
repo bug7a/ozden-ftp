@@ -29,7 +29,7 @@
     "license": "Apache-2.0",
     "homepage": "https://bug7a.github.io/",
     "category": "Utility",
-    "shortDescription": "A minimal desktop FTP and FTPS client",
+    "shortDescription": "A minimal desktop FTP, FTPS and SFTP client",
     "macOS": {
       "signingIdentity": "-"
     },

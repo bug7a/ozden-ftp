@@ -63,3 +63,19 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Yerel FTP ve FTPS aktarım testleri yeniden geçti. Chrome üzerinde örnek verilerle 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema kontrol edildi.
 - Sonraki adım 3. aşama. Genel erişime açık sunucu, Windows ve Linux denemeleri henüz yapılmadı.
 - macOS arm64 için 0.2.0 paketi üretildi. Yerel imza doğrulandı. Apple dağıtım onayı alınmadı.
+
+## 0.3 uygulama adımları · 2026-12-13
+
+- İki tabloda çoklu seçim ve paneller arası sürükle bırak ekle. Aktarım bir kopyalama işlemidir. Kaynakta dosya silme. Klasörleri alt dizinleriyle aç, boş klasörleri de oluştur.
+- Sıralı kuyruğu işlem başlayınca göster. İptali dosya yazımı sırasında da işle. Başarısız veya iptal edilenleri aynı sunucu ve klasörlerde yeniden dene.
+- Aynı adlı dosyalarda atlama, yeni ad verme, yalnızca kaynak daha yeniyse kopyalama ve üzerine yazma seçeneklerini sun.
+- İndirme kesintisinde aynı dosyayı tanımlayan bilgileri ve geçici kopyayı doğrula. Sunucu izin veriyorsa kaldığı yerden sürdür. Doğrulanamayan aktarımı baştan başlat.
+
+## 0.3 doğrulama kaydı · 2026-12-13
+
+- Yerel FTP, FTPS ve SFTP sunucularında klasör ve boş alt klasör aktarımı, iptal, hedefi koruma, atlama, farklı adla indirme ve tarih karşılaştırması denendi.
+- 600.001 baytlık örneğin ilk 200.000 baytıyla yarım indirme oluşturuldu. Üç protokolde de sunucudan devam edildi. Tamamlanan dosya kaynakla bayt bayt eşleşti. Ayrı birim testinde bozuk geçici kopya ve değişmiş kaynak denetlendi. Ağ bağlantısı fiziksel olarak kesilmedi.
+- macOS Tauri penceresinde filtreli çoklu seçim, paneller arasında sürükleme, iki yönlü klasör aktarımı, çakışmada iptal, yeniden deneme ve varsayılan atlama doğrulandı. Dışarıdan bırakma için uygulamaya dosya yolu verildi. Finder üzerinden elle sürükleme denenmedi.
+- Chrome üzerinde örnek kuyrukla 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema incelendi. Rust testleri, biçim denetimi, Clippy ve JavaScript sözdizimi denetimi geçti.
+- macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
+- Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.

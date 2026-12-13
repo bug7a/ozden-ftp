@@ -1,6 +1,6 @@
 // Bismillah
 //
-// Ozden FTP v0.2 — Desktop window and IPC commands.
+// Ozden FTP v0.3 — Desktop window and IPC commands.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/
@@ -14,6 +14,7 @@
 mod files;
 mod sites;
 
+use files::batch::{self, Flow, Job, Stop};
 use files::sftp::Ssh;
 use files::{Edit, Listing, Login, Result};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,9 @@ struct Session {
     local: PathBuf,
     remote: Option<Remote>,
     sites: Store,
+    server: String,
+    saved: Option<files::Partial>,
+    stop: Arc<Stop>,
 }
 
 enum Remote {
@@ -53,6 +57,8 @@ enum Reply {
     Folder(Listing),
     Pair { local: Listing, remote: Listing },
     Sites(Vec<sites::Profile>),
+    Outcome(batch::Outcome),
+    Entries(Vec<files::Entry>),
     Done,
 }
 
@@ -84,10 +90,12 @@ enum Request {
         edit: Edit,
     },
     Transfer {
-        name: String,
-        upload: bool,
-        replace: bool,
+        job: Job,
     },
+    Dropped {
+        paths: Vec<PathBuf>,
+    },
+    ClearPartial,
 }
 
 impl Session {
@@ -103,7 +111,7 @@ impl Session {
     fn run(
         &mut self,
         request: Request,
-        progress: Channel<u64>,
+        progress: Channel<(u64, u64)>,
     ) -> std::result::Result<Reply, String> {
         match request {
             Request::Sites { op } => return Ok(Reply::Sites(self.sites.change(op)?)),
@@ -124,6 +132,7 @@ impl Session {
                 approval,
             } => {
                 target.validate()?;
+                let server = serde_json::to_string(&target).map_err(|_| "Operation failed.")?;
                 let mut client = if target.protocol == Protocol::Sftp {
                     Remote::Sftp(Ssh::open(
                         &self.sites,
@@ -137,6 +146,10 @@ impl Session {
                     Remote::Ftp(Box::new(Login::from_target(target, password).open()?))
                 };
                 let listing = client.browse("")?;
+                if self.server != server {
+                    self.saved = None;
+                }
+                self.server = server;
                 self.remote = Some(client);
                 return Ok(Reply::Folder(listing));
             }
@@ -162,34 +175,38 @@ impl Session {
                     files::edit_local(&self.local, edit)?;
                 }
             }
-            Request::Transfer {
-                name,
-                upload,
-                replace,
-            } => {
-                let local = self.local.clone();
-                let notify = |done| {
-                    let _ = progress.send(done);
+            Request::Dropped { paths } => return Ok(Reply::Entries(batch::dropped(paths)?)),
+            Request::ClearPartial => self.saved = None,
+            Request::Transfer { job } => {
+                let mut notify = |done, offset| {
+                    let _ = progress.send((done, offset));
                 };
-                match self.client()? {
-                    Remote::Ftp(client) => {
-                        files::transfer(client, &local, &name, upload, replace, notify)?
-                    }
-                    Remote::Sftp(client) => {
-                        client.transfer(&local, &name, upload, replace, notify)?
-                    }
+                let mut flow = Flow {
+                    job: &job,
+                    stop: &self.stop,
+                    progress: &mut notify,
+                    saved: &mut self.saved,
+                    server: &self.server,
                 };
+                let remote = self.remote.as_mut().ok_or(files::NETWORK)?;
+                return Ok(Reply::Outcome(job.run(&self.local, remote, &mut flow)?));
             }
         }
         Ok(Reply::Done)
     }
 }
 
+// The running copy owns the session mutex. Cancel must never wait for that mutex.
+#[tauri::command]
+fn cancel_transfer(stop: State<'_, Arc<Stop>>, id: u64) {
+    stop.cancel(id);
+}
+
 #[tauri::command]
 async fn execute(
     state: State<'_, Shared>,
     request: Request,
-    progress: Channel<u64>,
+    progress: Channel<(u64, u64)>,
 ) -> std::result::Result<Reply, String> {
     let state = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || {
@@ -236,14 +253,19 @@ fn main() {
             let sites = Store::new(app.path().app_config_dir()?);
             #[cfg(feature = "window-check")]
             let sites = Store::new(local.join("../settings"));
+            let stop = Arc::new(Stop::default());
+            app.manage(stop.clone());
             app.manage(Arc::new(Mutex::new(Session {
+                stop,
+                saved: None,
+                server: String::new(),
                 sites,
                 local,
                 remote: None,
             })));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![execute])
+        .invoke_handler(tauri::generate_handler![execute, cancel_transfer])
         .run(tauri::generate_context!())
         .expect("Could not start Ozden FTP");
 }

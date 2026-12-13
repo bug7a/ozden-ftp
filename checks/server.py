@@ -54,6 +54,10 @@ def check(secure, window=False):
             (source / "download").mkdir(parents=True)
             content = bytes(range(256)) * 1024
             (source / "örnek.bin").write_bytes(content)
+            (source / "batch-assets" / "empty").mkdir(parents=True)
+            (source / "batch-assets" / "nested.bin").write_bytes(content)
+            (source / "batch-data.bin").write_bytes(content)
+            (source / "drop.bin").write_bytes(content)
             env["OZDEN_TEST_FOLDER"] = str(source)
             command = ["cargo", "run", "--locked", "--features", "window-check"]
         try:
@@ -72,7 +76,14 @@ def check(secure, window=False):
             if window:
                 if (source / "download" / "örnek.bin").read_bytes() != content:
                     raise ValueError("Desktop transfer changed the file")
-                print("Desktop round trip matches byte for byte")
+                for item in ("batch-data.bin", "batch-assets/nested.bin"):
+                    if (source / "download" / item).read_bytes() != content:
+                        raise ValueError("Folder transfer changed the file")
+                if not (source / "download/batch-assets/empty").is_dir():
+                    raise ValueError("Empty folder lost")
+                if (root / "data/drop.bin").read_bytes() != content:
+                    raise ValueError("External drop lost")
+                print("Desktop file, folder, empty folder and external path checks passed")
         finally:
             server.close_all()
 

@@ -1,8 +1,8 @@
 /* Bismillah */
 
 /*
-app.js — Ozden FTP v0.2
-Connection lifecycle, navigation, confirmations and single-file transfers.
+app.js — Ozden FTP v0.3
+Connection lifecycle, navigation, confirmations and file operations.
 
 Started Date: December 2026
 Webpage: https://bug7a.github.io/
@@ -36,7 +36,7 @@ function note(text, failed = false) {
 function paintPane(pane) {
     const active = !pane.remote || app.connected;
     const ready = !app.busy && active && Boolean(pane.path);
-    const selected = pane.table.getSelectedData();
+    const selected = selection(pane);
     if (pane.remote) {
         pane.offline.visible = active ? 0 : 1;
         for (const object of [pane.tools, pane.table, pane.filter, pane.send, pane.count]) {
@@ -47,12 +47,13 @@ function paintPane(pane) {
     pane.up.setEnabled(Number(ready));
     pane.refresh.setEnabled(Number(active && !app.busy));
     pane.add.setEnabled(Number(ready));
-    pane.more.setEnabled(Number(ready && !!selected));
-    const canSend = ready && app.connected && app.local.path && selected && !selected.directory;
+    pane.more.setEnabled(Number(ready && selected.length === 1));
+    const canSend = ready && app.connected && app.local.path && selected.length;
     pane.send.setEnabled(canSend ? 1 : 0);
     let count = pane.table.shownRows.length + " " + tx("items");
     if (pane.skipped) count += " · " + pane.skipped + " " + tx("skipped");
-    if (selected) count += "     ·     " + selected.name;
+    if (selected.length === 1) count += "     ·     " + selected[0].name;
+    if (selected.length > 1) count += " · " + selected.length + " " + tx("selected");
     pane.summary.plainText = count;
 }
 
@@ -74,6 +75,7 @@ function paint() {
     updateSites();
     paintPane(app.local);
     paintPane(app.remote);
+    paintQueue();
 }
 
 function showFolder(pane, listing) {
@@ -157,7 +159,7 @@ function chooseFolder() {
 }
 
 function showMenu(pane, x, y) {
-    if (app.busy || !pane.table.getSelectedData()) return;
+    if (app.busy || selection(pane).length !== 1) return;
     pane.menu.setItems([
         { text: tx("Rename"), onClick: () => edit(pane, "rename") },
         { text: tx("Delete"), onClick: () => edit(pane, "delete") },
@@ -177,8 +179,12 @@ async function refreshAfterWrite(pane, message) {
     }
 }
 
+function validName(value) {
+    return value.trim() && !/[\x00-\x1f\\/:]/.test(value) && ![".", ".."].includes(value);
+}
+
 function edit(pane, action) {
-    const item = pane.table.getSelectedData();
+    const [item] = selection(pane);
     if (action !== "create" && !item) return;
     return work(async () => {
         const request = { kind: "change", remote: pane.remote, edit: { action } };
@@ -191,7 +197,7 @@ function edit(pane, action) {
             const name = await Dialog.prompt({
                 styleName, titleText: tx(rename ? "Rename" : "New folder"), value: rename ? item.name : "",
                 cancelText: tx("Cancel"), confirmText: tx("Save"),
-                validate: value => value.trim() && !/[\x00-\x1f\\/:]/.test(value) && ![".", ".."].includes(value)
+                validate: value => validName(value)
                     ? "" : tx("Choose a valid file name."),
             });
             if (!name || (rename && name === item.name)) return tx("Canceled");
@@ -203,33 +209,9 @@ function edit(pane, action) {
     });
 }
 
-function transfer(pane) {
-    const item = pane.table.getSelectedData();
-    if (!app.connected || !item || item.directory || !app.local.path) return;
-    const upload = !pane.remote;
-    const destination = upload ? app.remote : app.local;
-    return work(async () => {
-        const request = { kind: "transfer", upload, name: item.name, replace: false };
-        const update = done => {
-            const percent = item.size ? Math.min(100, Math.floor(100 * done / item.size)) : 0;
-            app.progress.width = percent + "%";
-            note(tx(upload ? "Upload" : "Download") + " · " + item.name + " · " + fileSize(done) + " / " + fileSize(item.size));
-        };
-        update(0);
-        try {
-            await execute(request, update);
-        } catch (error) {
-            if (error !== "File exists") throw error;
-            const details = tx(upload ? "Server" : "Computer") + " · " + destination.path + "\n" + item.name;
-            if (!(await confirmAction("Replace file?", details, "Replace"))) return tx("Canceled");
-            await execute({ ...request, replace: true }, update);
-        }
-        return refreshAfterWrite(destination, tx(upload ? "Uploaded" : "Downloaded") + " · " + item.name);
-    });
-}
-
 function start() {
     createWindow();
+    enableDrops();
     paint();
     work(async () => {
         await readPane(app.local);

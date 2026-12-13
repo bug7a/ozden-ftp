@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-preview.js — Ozden FTP v0.2
+preview.js — Ozden FTP v0.3
 Browser-only fixture for the OzdenUI screenshot tool.
 
 Started Date: December 2026
@@ -41,17 +41,40 @@ SPDX-License-Identifier: Apache-2.0
             if (request.kind === "connect") return structuredClone(remote);
             if (request.kind === "browse") return structuredClone(request.remote ? remote : local);
             if (request.kind === "transfer") {
-                const destination = request.upload ? remote : local;
-                const source = request.upload ? local : remote;
-                const row = source.entries.find(item => item.name === request.name);
-                const index = destination.entries.findIndex(item => item.name === request.name);
-                if (index >= 0 && !request.replace) throw "File exists";
-                progress.onmessage(row.size);
-                if (index >= 0) destination.entries[index] = row;
-                else destination.entries.push(row);
+                const job = request.job;
+                const destination = job.upload ? remote : local;
+                const source = job.upload ? local : remote;
+                const row = source.entries.find(item => item.name === job.name);
+                if (row.directory) return { status: "folder", children: [], skipped: 0 };
+                const name = job.saveAs || job.name;
+                const index = destination.entries.findIndex(item => item.name === name);
+                if (index >= 0 && job.policy === "ask") {
+                    return { status: "conflict", source: row.modified, destination: destination.entries[index].modified };
+                }
+                if (index >= 0 && job.policy === "skip") return { status: "skipped" };
+                progress.onmessage([row.size, 0]);
+                if (index >= 0) destination.entries[index] = { ...row, name };
+                else destination.entries.push({ ...row, name });
+                return { status: "done", bytes: row.size };
             }
         },
     } };
+    window.previewTransfers = async function () {
+        await window.preview();
+        transfers.upload = true;
+        transfers.running = true;
+        transfers.rows = [folder("index.html",11922,1),folder("images/portfolio.zip",83886080,1),
+            folder("sitemap.xml",1983,1)].map(entry => makeItem(entry));
+        const [first, active] = transfers.rows;
+        first.state = "Done";
+        Object.assign(active, { state: "Transferring", start: performance.now() - 4000 });
+        transfers.current = active;
+        transfers.table.setRows(transfers.rows.map(queueRow));
+        app.busy = true;
+        paint();
+        reportBytes(active, 33554432);
+        note(active.job.name);
+    };
     window.preview = async function () {
         sites.selector.setValue("sample");
         await toggleConnection();

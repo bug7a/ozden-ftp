@@ -1,6 +1,6 @@
 // Bismillah
 //
-// checks.rs — Ozden FTP v0.1
+// checks.rs — Ozden FTP v0.3
 // Local checks and an opt-in loopback round trip.
 //
 // Started Date: December 2026
@@ -66,69 +66,8 @@ fn round_trip() {
             native_tls::Certificate::from_pem(&fs::read(path).unwrap()).unwrap(),
         );
     }
-    let mut client = login().connect(builder).unwrap();
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path();
-    let name = "Örnek dosya.bin";
-    edit_remote(
-        &mut client,
-        Edit::Create {
-            name: "upload".into(),
-        },
-    )
-    .unwrap();
-    assert!(remote(&mut client, "upload").unwrap().entries.is_empty());
-    let bytes: Vec<u8> = (0..=255).cycle().take(600_001).collect();
-    fs::write(path.join(name), &bytes).unwrap();
-    let mut done = 0;
-    transfer(&mut client, path, name, true, false, |value| done = value).unwrap();
-    assert_eq!(done, bytes.len() as u64);
-    assert_eq!(remote(&mut client, "").unwrap().entries[0].name, name);
-    assert_eq!(
-        transfer(&mut client, path, name, true, false, |_| {}),
-        Err(CONFLICT)
-    );
-    assert_eq!(
-        transfer(&mut client, path, name, false, false, |_| {}),
-        Err(CONFLICT)
-    );
-    fs::write(path.join(name), b"old").unwrap();
-    transfer(&mut client, path, name, false, true, |_| {}).unwrap();
-    assert_eq!(fs::read(path.join(name)).unwrap(), bytes);
-    fs::write(path.join(name), b"changed").unwrap();
-    transfer(&mut client, path, name, true, true, |_| {}).unwrap();
-    edit_remote(
-        &mut client,
-        Edit::Rename {
-            name: name.into(),
-            to: "new.bin".into(),
-        },
-    )
-    .unwrap();
-    transfer(&mut client, path, "new.bin", false, false, |_| {}).unwrap();
-    assert_eq!(fs::read(path.join("new.bin")).unwrap(), b"changed");
-    edit_remote(
-        &mut client,
-        Edit::Delete {
-            name: "new.bin".into(),
-            directory: false,
-        },
-    )
-    .unwrap();
-    assert!(transfer(&mut client, path, "new.bin", false, true, |_| {}).is_err());
-    assert_eq!(fs::read(path.join("new.bin")).unwrap(), b"changed");
-    assert_eq!(local(path).unwrap().entries.len(), 2);
-    remote(&mut client, "..").unwrap();
-    edit_remote(
-        &mut client,
-        Edit::Delete {
-            name: "upload".into(),
-            directory: true,
-        },
-    )
-    .unwrap();
-    assert!(remote(&mut client, "").unwrap().entries.is_empty());
-    client.quit().unwrap();
+    let client = login().connect(builder).unwrap();
+    exercise(&mut crate::Remote::Ftp(Box::new(client)));
 }
 
 #[test]
@@ -148,12 +87,14 @@ fn ssh_transfer() {
     let hash = std::env::var("OZDEN_TEST_HASH").unwrap();
     let first = Ssh::open(&store, &target, None, "loopback".into(), None);
     assert_eq!(first.err().unwrap(), format!("VERIFY {hash}"));
-    let mut server = Ssh::open(&store, &target, None, "loopback".into(), Some(&hash)).unwrap();
-    server
-        .edit(Edit::Create {
+    let server = Ssh::open(&store, &target, None, "loopback".into(), Some(&hash)).unwrap();
+    let mut server = crate::Remote::Sftp(server);
+    if let crate::Remote::Sftp(s) = &server {
+        s.edit(Edit::Create {
             name: "transfer".into(),
         })
         .unwrap();
+    }
     server.browse("transfer").unwrap();
     let name = "örnek.bin";
     let bytes = vec![9u8; 262_144];
@@ -161,18 +102,24 @@ fn ssh_transfer() {
     let destination = source.join("download");
     fs::create_dir(&destination).unwrap();
     fs::write(source.join(name), &bytes).unwrap();
-    server.transfer(source, name, true, false, |_| {}).unwrap();
-    assert_eq!(
-        server.transfer(source, name, true, false, |_| {}),
-        Err(CONFLICT)
-    );
+    let job = task(name, true);
+    assert!(matches!(
+        run(&mut server, source, &job),
+        Ok(Outcome::Done { .. })
+    ));
+    assert!(matches!(
+        run(&mut server, source, &job),
+        Ok(Outcome::Conflict { .. })
+    ));
     drop(server);
     target.key = std::env::var("OZDEN_TEST_KEY").unwrap();
     let mut server = Ssh::open(&store, &target, None, "test-phrase".into(), None).unwrap();
     assert_eq!(server.browse("/transfer").unwrap().entries[0].name, name);
-    server
-        .transfer(&destination, name, false, false, |_| {})
-        .unwrap();
+    let mut connected = crate::Remote::Sftp(server);
+    run(&mut connected, &destination, &task(name, false)).unwrap();
+    let crate::Remote::Sftp(mut server) = connected else {
+        unreachable!()
+    };
     assert_eq!(fs::read(destination.join(name)).unwrap(), bytes);
     server
         .edit(Edit::Rename {
@@ -193,4 +140,241 @@ fn ssh_transfer() {
             directory: true,
         })
         .unwrap();
+    exercise(&mut crate::Remote::Sftp(server));
+}
+
+use crate::Remote;
+use batch::{Job, Outcome, Policy, Stop};
+
+fn task(name: &str, upload: bool) -> Job {
+    Job {
+        id: 7,
+        parents: vec![],
+        name: name.into(),
+        save_as: None,
+        upload,
+        directory: false,
+        policy: Policy::Ask,
+        external: None,
+    }
+}
+
+fn run(remote: &mut Remote, local: &Path, job: &Job) -> Result<Outcome> {
+    let mut count = 0;
+    let result = job.run(
+        local,
+        remote,
+        &mut Flow {
+            job,
+            stop: &Stop::default(),
+            progress: &mut |done, _| count = done,
+            saved: &mut None,
+            server: "loopback",
+        },
+    );
+    if let Ok(Outcome::Done { bytes }) = &result {
+        assert_eq!(count, *bytes);
+    }
+    result
+}
+
+fn exercise(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let name = "Örnek dosya.bin";
+    let bytes: Vec<u8> = (0..=255).cycle().take(600_001).collect();
+    let original = remote.browse("").unwrap().path;
+    fs::create_dir_all(local.join("site/empty")).unwrap();
+    fs::write(local.join("site").join(name), &bytes).unwrap();
+    let mut folder = task("site", true);
+    folder.directory = true;
+    assert!(
+        matches!(run(remote,local,&folder),Ok(Outcome::Folder{children,..}) if children.len()==2)
+    );
+    let mut empty = task("empty", true);
+    empty.parents.push("site".into());
+    empty.directory = true;
+    run(remote, local, &empty).unwrap();
+    let mut file = task(name, true);
+    file.parents = empty.parents.clone();
+    assert!(matches!(
+        run(remote, local, &file),
+        Ok(Outcome::Done { bytes: 600_001 })
+    ));
+    assert!(matches!(
+        run(remote, local, &file),
+        Ok(Outcome::Conflict { .. })
+    ));
+    file.policy = Policy::Skip;
+    assert!(matches!(run(remote, local, &file), Ok(Outcome::Skipped)));
+    file.policy = Policy::Replace;
+    let stop = Stop::default();
+    let cancel = file.run(
+        local,
+        remote,
+        &mut Flow {
+            job: &file,
+            stop: &stop,
+            progress: &mut |_, _| stop.cancel(file.id),
+            saved: &mut None,
+            server: "loopback",
+        },
+    );
+    assert!(matches!(cancel, Err(CANCELED)));
+    assert_eq!(remote.browse("").unwrap().path, original);
+    let download = local.join("download");
+    fs::create_dir(&download).unwrap();
+    folder.upload = false;
+    empty.upload = false;
+    file.upload = false;
+    file.policy = Policy::Ask;
+    assert!(
+        matches!(run(remote,&download,&folder),Ok(Outcome::Folder{children,..}) if children.len()==2)
+    );
+    run(remote, &download, &empty).unwrap();
+    assert!(download.join("site/empty").is_dir());
+    // Seed a truncated stream, then fetch the rest over the actual protocol.
+    let target = download.join("site").join(name);
+    let listing = remote.browse("site").unwrap();
+    let stamp = match remote {
+        Remote::Ftp(client) => client.mdtm(name).unwrap().to_string(),
+        Remote::Sftp(_) => listing
+            .entries
+            .iter()
+            .find(|e| e.name == name)
+            .unwrap()
+            .modified
+            .to_string(),
+    };
+    remote.browse(&original).unwrap();
+    let mut saved = None;
+    let mut resumed = 0;
+    let mut flow = Flow {
+        job: &file,
+        stop: &Stop::default(),
+        server: "loopback",
+        saved: &mut saved,
+        progress: &mut |_, offset| resumed = offset,
+    };
+    let partial = Partial::open(
+        &mut flow,
+        &target,
+        format!("{}/{name}", listing.path),
+        Some(bytes.len() as u64),
+        Some(stamp),
+    )
+    .unwrap();
+    assert!(matches!(
+        partial.receive(&bytes[..200_000], &mut flow),
+        Err(NETWORK)
+    ));
+    assert!(matches!(
+        file.run(&download, remote, &mut flow),
+        Ok(Outcome::Done { bytes: 600_001 })
+    ));
+    assert_eq!(resumed, 200_000);
+    assert_eq!(fs::read(&target).unwrap(), bytes);
+    assert!(matches!(
+        run(remote, &download, &file),
+        Ok(Outcome::Conflict { .. })
+    ));
+    file.save_as = Some("other.bin".into());
+    run(remote, &download, &file).unwrap();
+    assert_eq!(fs::read(download.join("site/other.bin")).unwrap(), bytes);
+    file.save_as = None;
+    fs::write(&target, b"old").unwrap();
+    file.policy = Policy::Newer;
+    let output = File::options().write(true).open(&target).unwrap();
+    output
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(60))
+        .unwrap();
+    assert!(matches!(
+        run(remote, &download, &file),
+        Ok(Outcome::Done { .. })
+    ));
+    let output = File::options().write(true).open(&target).unwrap();
+    output
+        .set_modified(SystemTime::now() + Duration::from_secs(86400))
+        .unwrap();
+    assert!(matches!(
+        run(remote, &download, &file),
+        Ok(Outcome::Skipped)
+    ));
+    assert_eq!(fs::read(&target).unwrap(), bytes);
+    let old = fs::read(&target).unwrap();
+    file.name = "missing.bin".into();
+    file.save_as = Some(name.into());
+    file.policy = Policy::Replace;
+    assert!(run(remote, &download, &file).is_err());
+    assert_eq!(fs::read(&target).unwrap(), old);
+    file.name = name.into();
+    file.save_as = None;
+    if matches!(remote, Remote::Ftp(_)) {
+        file.upload = true;
+        fs::write(local.join("site").join(name), b"changed").unwrap();
+        run(remote, local, &file).unwrap();
+        file.upload = false;
+        run(remote, &download, &file).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"changed");
+    }
+    file.parents = vec!["..".into()];
+    assert!(run(remote, &download, &file).is_err());
+    assert_eq!(remote.browse("").unwrap().path, original);
+}
+
+#[test]
+fn interrupted_download() {
+    let root = tempfile::tempdir().unwrap();
+    let job = task("test", false);
+    let path = root.path().join("test");
+    let stop = Stop::default();
+    let mut saved = None;
+    let mut flow = Flow {
+        job: &job,
+        stop: &stop,
+        progress: &mut |_, _| {},
+        saved: &mut saved,
+        server: "loopback",
+    };
+    let bytes = vec![57u8; 400_000];
+    for mode in ["changed", "corrupt", "resume"] {
+        let _ = flow.saved.take();
+        let open = |flow: &mut Flow<'_>| {
+            Partial::open(
+                flow,
+                &path,
+                "/source".into(),
+                Some(400_000),
+                Some("date".into()),
+            )
+            .unwrap()
+        };
+        let partial = open(&mut flow);
+        assert!(matches!(
+            partial.receive(&bytes[..200_000], &mut flow),
+            Err(NETWORK)
+        ));
+        assert!(flow.saved.is_some());
+        if mode == "corrupt" {
+            fs::write(flow.saved.as_ref().unwrap().test_path(), b"bad").unwrap();
+            assert_eq!(open(&mut flow).offset(), 0);
+            continue;
+        }
+        let resumed = open(&mut flow);
+        let offset = resumed.offset() as usize;
+        assert_eq!(offset, 200_000 - 65536);
+        let mut tail = bytes[offset..].to_vec();
+        if mode == "changed" {
+            tail[0] = 0;
+            assert!(matches!(
+                resumed.receive(&tail[..], &mut flow),
+                Err(download::CHANGED)
+            ));
+            assert!(!path.exists());
+        } else {
+            let received = resumed.receive(&tail[..], &mut flow).unwrap();
+            received.finish(false, &flow).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+        }
+    }
 }
