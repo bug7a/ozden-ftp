@@ -37,3 +37,13 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 
 - 2026-12-13 — Bağımsız yerel Git deposu kullan. GitHub bağlantısı sonraya kalacak.
 - 2026-12-13 — Dosya içeriklerini Rust tarafında akış halinde taşı. Arayüze yalnızca liste, durum ve ilerleme gönder. Büyük dosyalar web görünümünün belleğini doldurmasın.
+- 2026-12-13 — Dosya adlarını iki panelde ayrı ayrı filtrele. Kullanıcı klasör değiştirdiğinde önceki filtre temizlensin.
+- 2026-12-13 — Yüklemeyi geçici bir sunucu adına, indirmeyi hedef klasörde geçici bir dosyaya yap. Aktarım tamamlanınca asıl ada geçir. Böylece başarısız aktarım mevcut içeriği bozmaz.
+
+## 0.1 doğrulama kaydı · 2026-12-13
+
+- Yerel klasör ekleme, ad değiştirme, dolu klasör silme engeli ve geçersiz adlar denetlendi.
+- Yerel FTP sunucusunda LIST, FTPS sunucusunda MLSD ile gezinme ve 600.001 baytlık ikili dosya aktarımı denendi. Çakışma, üzerine yazma, bulunamayan dosya ve güvenilmeyen sertifika denetimleri geçti.
+- macOS Tauri penceresinden 262.144 baytlık dosya yüklendi ve başka klasöre indirildi. İki dosya bayt bayt aynıydı.
+- Chrome üzerinde örnek verilerle Türkçe açık ve İngilizce koyu tema incelendi. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
+- macOS arm64 uygulama paketi oluşturuldu. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı.

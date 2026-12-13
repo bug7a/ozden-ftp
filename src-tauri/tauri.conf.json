@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ozden FTP",
+  "identifier": "io.github.bug7a.ozden-ftp",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Ozden FTP",
+        "width": 1120,
+        "height": 700,
+        "minWidth": 920,
+        "minHeight": 510,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Bugra Ozden",
+    "copyright": "Copyright 2026 Bugra Ozden",
+    "license": "Apache-2.0",
+    "homepage": "https://bug7a.github.io/",
+    "category": "Utility",
+    "shortDescription": "A minimal desktop FTP and FTPS client",
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../NOTICE": "NOTICE.txt",
+      "../LICENSE": "LICENSE.txt"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+/* Bismillah */
+
+/*
+window.js — Ozden FTP v0.1
+Run one upload and one download through the real desktop bridge.
+
+Started Date: December 2026
+Webpage: https://bug7a.github.io/
+
+Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+Licensed under the Apache License, Version 2.0
+SPDX-License-Identifier: Apache-2.0
+*/
+
+"use strict";
+
+(async function () {
+    const wait = () => new Promise(resolve => setTimeout(resolve, 60));
+    const expect = function (ok, step) {
+        if (!ok) throw new Error(step + " / " + app.status.elem.textContent);
+    };
+    try {
+        while (!app.status || app.busy) await wait();
+        const name = "örnek.bin";
+        expect(app.local.table.select(name), "local listing");
+        app.host.setValue("127.0.0.1");
+        app.port.setValue(String(window.testPort));
+        app.username.setValue("test");
+        app.password.setValue("loopback");
+        app.protocol.setValue("ftp");
+        const opening = toggleConnection();
+        await wait();
+        const confirm = [...document.querySelectorAll('[role="dialog"] [role="button"]')]
+            .find(button => button.textContent.trim() === tx("Connect"));
+        expect(confirm, "plain FTP confirmation");
+        confirm.click();
+        await opening;
+        expect(app.connected && !app.password.getValue(), "login");
+        await transfer(app.local);
+        expect(app.remote.table.select(name), "upload");
+        await browse(app.local, "download");
+        expect(app.local.table.shownRows.length === 0, "empty local directory");
+        await transfer(app.remote);
+        expect(app.local.table.select(name), "download");
+        await toggleConnection();
+        expect(!app.connected, "disconnect");
+        await window.__TAURI__.event.emit("check-done", "pass");
+    } catch (error) {
+        await window.__TAURI__.event.emit("check-done", String(error));
+    }
+})();
