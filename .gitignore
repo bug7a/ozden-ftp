@@ -1,0 +1,7 @@
+.DS_Store
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+/_screenshots/
+/.checks/
+/_ai-tools/
