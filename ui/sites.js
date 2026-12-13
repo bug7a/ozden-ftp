@@ -32,6 +32,7 @@ function siteBar() {
         sites.clear = tool("clear", "Remove key", () => setKey(""));
         sites.marks = SmartButton({ styleName, iconFile: lineIcon("star"),
             labelText: tx("Bookmarks"), onClick: openBookmarks });
+        app.about = tool("info", "About Ozden FTP", AboutDialog.open);
         sites.menu = ContextMenu({ styleName, items: [] });
     endGroup();
 }

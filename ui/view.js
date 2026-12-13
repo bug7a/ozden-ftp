@@ -26,6 +26,9 @@ const colors = dark ? {
 };
 const rule = "1px solid " + colors.line;
 const paths = {
+    info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7.5v.2",
+    external: "M14 4h6v6 M20 4L10 14 M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",
+    chevron: "M9 5l7 7-7 7",
     computer: "M3 4h18v12H3z M12 16v4 M7 20h10",
     server: "M3 4h18v6H3z M3 14h18v6H3z M7 7h.1 M7 17h.1",
     folder: "M2 6Q2 4 4 4h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z",

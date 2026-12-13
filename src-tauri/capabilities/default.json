@@ -1,5 +1,22 @@
 {
   "identifier": "default",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://bug7a.github.io/basic.js/" },
+        { "url": "https://bug7a.github.io/js-components/" },
+        { "url": "https://bug7a.github.io/ozdenui-tauri-template/" },
+        { "url": "https://github.com/bug7a/ozdenui-skills" },
+        { "url": "https://tauri.app/" },
+        { "url": "https://bug7a.github.io/" },
+        { "url": "https://openai.com/codex/" },
+        { "url": "https://claude.com/product/claude-code" },
+        { "url": "https://github.com/bug7a/ozden-ftp" }
+      ]
+    }
+  ]
 }

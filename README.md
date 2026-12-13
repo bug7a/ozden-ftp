@@ -43,7 +43,7 @@ Kuyruğu temizlediğinde, başka bir indirme başlattığında, başka bir sunuc
 
 ## Sınırlar
 
-- 0.3.1 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
+- 0.3.2 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
 - Aktarımlar geçici dosyaya yazılır. Sunucuda yükleme için dosya oluşturma ve yeniden adlandırma yetkisi gerekir. SFTP sunucusu standart yeniden adlandırmayla üzerine yazmayı reddederse desteklenen sunucularda OpenSSH'in atomik değiştirme işlemi denenir. Hedef değiştirilemiyorsa **Yeniden dene** ile **Farklı kaydet** seçeneğini kullan. Bağlantı koparsa sunucuda bir `ozden-….part` dosyası kalabilir.
 - Sembolik bağlantılar ve desteklenmeyen adlar listede atlanır. Sunucu listesinin tamamı okunamazsa yeni yüklemeler durabilir. Sunucunun MLSD desteği yoksa LIST denenir.
 - Klasör aktarımında en fazla 128 üst klasör izlenir. Ağ yanıtı beklenirken iptal isteğinin uygulanması gecikebilir.
@@ -85,4 +85,6 @@ SFTP denemesi geçici bir sunucuda parola ve parola korumalı anahtar dosyasıyl
 
 Apache 2.0 · [LICENSE](LICENSE) · [NOTICE](NOTICE) · [Open Sans](ui/basic/font/open-sans/LICENSE.txt)
 
-Geliştirmede OpenAI Codex kullanıldı.
+Ozden FTP’yi Buğra Özden, OpenAI Codex desteğiyle geliştirdi. OzdenUI bileşenlerinin ve Tauri şablonunun geliştirilmesinde Claude Code kullanıldı.
+
+Sağ üstteki bilgi düğmesi **Ozden FTP Hakkında** penceresini açar. **Lisanslar** bölümünde [bileşenlerin lisanslarını](THIRD-PARTY-NOTICES.txt) çevrimdışı okuyabilirsin. Bağımlılıklar değiştiğinde proje kökünde `cargo fetch --locked` ve ardından `python3 tools/make-notices.py` çalıştır.

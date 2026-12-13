@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-window.js — Ozden FTP v0.3.1
+window.js — Ozden FTP v0.3.2
 Exercise sites and queued transfers through the desktop bridge.
 
 Started Date: December 2026
@@ -21,6 +21,31 @@ SPDX-License-Identifier: Apache-2.0
     };
     try {
         while (!app.status || app.busy) await wait();
+        app.about.elem.click();
+        for (let i = 0; i < 50 && !Dialog.getTop(); i++) await wait();
+        const about = Dialog.getTop();
+        const version = await window.__TAURI__.app.getVersion();
+        expect(about?.card.elem.textContent.includes("Ozden FTP"), "About dialog");
+        expect(about.card.elem.textContent.includes(version), "app version");
+        const links = [...about.card.elem.querySelectorAll('[role="link"]')];
+        expect(links.length === 9 && window.__TAURI__.opener?.openUrl, "project links");
+        for (const [name, description, url] of AboutDialog.credits.slice(0, 3)) {
+            expect(links.some(link => link.title === url && link.textContent.includes(name)
+                && link.textContent.includes(tx(description))), "credit for " + name);
+        }
+        const licenses = [...about.card.elem.querySelectorAll('[role="button"]')]
+            .find(button => button.textContent.startsWith(tx("Licenses")));
+        expect(licenses, "license button");
+        licenses.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        for (let i = 0; i < 80 && Dialog.getTop() === about; i++) await wait();
+        const viewer = Dialog.getTop();
+        const text = viewer.card.elem.querySelector("textarea");
+        expect(text?.readOnly && text.value.includes("THIRD-PARTY NOTICES OF OZDEN FTP")
+            && text.value.includes("suppaftp") && text.value.includes("THE TEXTS OF THE LICENSES"),
+            "read-only bundled notices");
+        viewer.close();
+        expect(Dialog.getTop() === about, "return to About");
+        about.close();
         const name = "örnek.bin";
         expect(app.local.table.select(name), "local listing");
         app.host.setValue("127.0.0.1");

@@ -1,6 +1,6 @@
 // Bismillah
 //
-// Ozden FTP v0.3 — Desktop window and IPC commands.
+// Ozden FTP v0.3.2 — Desktop window and IPC commands.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/
@@ -223,6 +223,19 @@ async fn execute(
     .map_err(|_| "Operation failed.")?
 }
 
+// The license viewer works offline and never needs a server session.
+#[tauri::command]
+async fn third_party_notices(app: tauri::AppHandle) -> Result<String> {
+    let path = app
+        .path()
+        .resolve(
+            "THIRD-PARTY-NOTICES.txt",
+            tauri::path::BaseDirectory::Resource,
+        )
+        .map_err(|_| "Could not load licenses.")?;
+    std::fs::read_to_string(path).map_err(|_| "Could not load licenses.")
+}
+
 fn main() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "window-check")]
@@ -236,6 +249,11 @@ fn main() {
     });
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .setup(|app| {
             #[cfg(not(feature = "window-check"))]
             let local = app.path().home_dir()?;
@@ -265,7 +283,11 @@ fn main() {
             })));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![execute, cancel_transfer])
+        .invoke_handler(tauri::generate_handler![
+            execute,
+            cancel_transfer,
+            third_party_notices
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start Ozden FTP");
 }
