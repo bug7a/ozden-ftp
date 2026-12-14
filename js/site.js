@@ -2,9 +2,9 @@
 
 /*
 
-site.js - the website of Ozden Transfer v0.1
+site.js - the website of Ozden FTP v0.1
 
-THE PAGE OF THE APP (__projects/ozden-transfer), dark and in the minimal look of OzdenUI: basic.js and the OzdenUI
+THE PAGE OF THE APP (__projects/ozden-ftp), dark and in the minimal look of OzdenUI: basic.js and the OzdenUI
 components in their minimalDark packages, with the colors of the dark window of the app (ui/view.js). The sections:
 sections.js. The texts: texts.js (?lang=tr: Turkish).
 - The header stays at the top; the rest scrolls in a ScrollArea (Site.pageArea).
@@ -14,7 +14,7 @@ sections.js. The texts: texts.js (?lang=tr: Turkish).
   picture.
 
 Started Date: December 2026
-Webpage: https://bug7a.github.io/ozden-transfer/
+Webpage: https://bug7a.github.io/ozden-ftp/
 
 Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
 Licensed under the Apache License, Version 2.0
@@ -31,13 +31,14 @@ const SITE_CONFIG = {
     // 0: there is no file to download yet, the first buttons go to the demo and to GitHub. 1: the downloads below.
     isReleased: 1,
     demoFolder: "demo/", // here a page that reads the app, on the web the app itself (tools/make-site.sh)
-    siteURL: "https://bug7a.github.io/ozden-transfer/", // the address of the page (canonical, hreflang, sitemap.xml)
-    repositoryURL: "https://github.com/bug7a/ozden-transfer",
-    releasesURL: "https://github.com/bug7a/ozden-transfer/releases",
-    licenseURL: "https://github.com/bug7a/ozden-transfer/blob/main/LICENSE",
+    siteURL: "https://bug7a.github.io/ozden-ftp/", // the address of the page (canonical, hreflang, sitemap.xml)
+    repositoryURL: "https://github.com/bug7a/ozden-ftp",
+    releasesURL: "https://github.com/bug7a/ozden-ftp/releases",
+    licenseURL: "https://github.com/bug7a/ozden-ftp/blob/main/LICENSE",
     authorURL: "https://bug7a.github.io/",
     codexURL: "https://openai.com/codex/",
     claudeCodeURL: "https://claude.com/product/claude-code",
+    // WHY Ozden.Transfer: the files of v0.3.2 were built under that name; the next release names them Ozden.FTP_...
     // The files of a release (the names tauri-action gives them, as in Ozden DB). At the first release: the names and
     // the sizes from `gh release view vX.Y.Z --json assets`, Ex: size: "6.0 MB" (an empty one is not shown).
     downloads: {
@@ -395,11 +396,11 @@ Site.createBrand = function () {
     brand.cursor = "pointer";
     brand.role = "link";
     brand.tabIndex = 0;
-    brand.aria = { label: "Ozden Transfer" };
+    brand.aria = { label: "Ozden FTP" };
 
         const logo = Icon({ width: SITE_SIZE.logo, height: SITE_SIZE.logo, alt: "" });
         logo.load(SITE_LOGO);
-        Label({ text: "Ozden Transfer", fontSize: SITE_TYPE.body, bold: 1, textColor: SITE_COLORS.text });
+        Label({ text: "Ozden FTP", fontSize: SITE_TYPE.body, bold: 1, textColor: SITE_COLORS.text });
 
     endGroup();
 

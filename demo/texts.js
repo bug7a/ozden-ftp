@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-texts.js — Ozden Transfer v0.3.1
+texts.js — Ozden FTP v0.3.1
 Interface labels and messages from the file service.
 
 Started Date: December 2026
@@ -17,7 +17,7 @@ SPDX-License-Identifier: Apache-2.0
 const language = new URLSearchParams(location.search).get("lang") || navigator.language;
 const isTurkish = language.toLowerCase().startsWith("tr");
 const translations = {
-    "About Ozden Transfer": "Ozden Transfer Hakkında",
+    "About Ozden FTP": "Ozden FTP Hakkında",
     "Version": "Sürüm",
     "Free and open source": "Ücretsiz ve açık kaynaklı",
     "A minimal FTP, FTPS and SFTP client.": "Sade bir FTP, FTPS ve SFTP istemcisi.",
@@ -29,7 +29,7 @@ const translations = {
     "Tauri and Rust": "Tauri ve Rust",
     "Desktop app and file transfers": "Masaüstü uygulaması ve dosya aktarımı",
     "Author · bug7a.github.io": "Geliştirici · bug7a.github.io",
-    "Assisted with Ozden Transfer development": "Ozden Transfer’in geliştirilmesine destek verdi",
+    "Assisted with Ozden FTP development": "Ozden FTP’nin geliştirilmesine destek verdi",
     "Helped build OzdenUI components and Tauri template": "OzdenUI bileşenleri ve Tauri şablonuna katkı sağladı",
     "Source code": "Kaynak kodu",
     "Licenses": "Lisanslar",
@@ -66,6 +66,8 @@ const translations = {
     "Return to the original folders?": "Aktarımın başladığı klasörlere dönülsün mü?",
     "Partial downloads will be removed.": "Yarım kalan geçici indirmeler silinecek.",
     "Drop on the other pane": "Karşı panele bırak",
+    "Drop here to upload": "Yüklemek için buraya bırak",
+    "Drop here to download": "İndirmek için buraya bırak",
     "Desktop drop is unavailable.": "Masaüstünden sürükle bırak kullanılamıyor.",
     "Upload dropped items?": "Bırakılan öğeler yüklensin mi?",
     "This server could not replace the file safely. Retry with Save as.": "Sunucu dosyayı güvenle değiştiremedi. Farklı kaydet ile yeniden dene.",

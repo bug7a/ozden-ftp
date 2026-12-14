@@ -2,10 +2,10 @@
 
 /*
 
-sample.js - the demo of the website of Ozden Transfer v0.1
+sample.js - the demo of the website of Ozden FTP v0.1
 
 THE SAMPLE ANSWERS OF THE DEMO: it stands in the place of the Rust side of the app (window.__TAURI__), so the real
-window of the app (ozden-transfer/ui/) works in a browser. Two trees of files in the memory of the page: a computer and a
+window of the app (ozden-ftp/ui/) works in a browser. Two trees of files in the memory of the page: a computer and a
 server. Nothing is read from the computer of the visitor and nothing is sent: a reload starts over.
 - It answers the requests of execute() in ui/app.js with the shapes of src-tauri/src/main.rs (Request, Reply) and with
   the same error texts, so the app translates them.
@@ -14,7 +14,7 @@ server. Nothing is read from the computer of the visitor and nothing is sent: a 
   transfer, app.local.table. A changed name there leaves the demo at its first screen.
 
 Started Date: December 2026
-Webpage: https://bug7a.github.io/ozden-transfer/
+Webpage: https://bug7a.github.io/ozden-ftp/
 
 Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
 Licensed under the Apache License, Version 2.0
@@ -42,7 +42,7 @@ SPDX-License-Identifier: Apache-2.0
 
     // Licenses, in the About window of the app: the app carries the whole file, the demo only says where it is
     const NOTICES = "The app carries the licenses of all its open source parts. They are in this file:\n\n"
-        + "https://github.com/bug7a/ozden-transfer/blob/main/THIRD-PARTY-NOTICES.txt";
+        + "https://github.com/bug7a/ozden-ftp/blob/main/THIRD-PARTY-NOTICES.txt";
 
     const ERRORS = {
         disconnected: "Connection lost. Reconnect to the server.",

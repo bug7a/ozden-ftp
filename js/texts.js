@@ -2,7 +2,7 @@
 
 /*
 
-texts.js - the website of Ozden Transfer v0.1
+texts.js - the website of Ozden FTP v0.1
 
 THE TEXTS OF THE SITE, in English (the default) and Turkish (?lang=tr). The English text is the source: a change
 there is carried over to Turkish at the same time. The app speaks both languages too: the names of its buttons in
@@ -11,7 +11,7 @@ the sizes of the files) are in SITE_CONFIG (site.js), not here. The keys of nav 
 (SITE_CONFIG.navSections).
 
 Started Date: December 2026
-Webpage: https://bug7a.github.io/ozden-transfer/
+Webpage: https://bug7a.github.io/ozden-ftp/
 
 Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
 Licensed under the Apache License, Version 2.0
@@ -24,7 +24,7 @@ SPDX-License-Identifier: Apache-2.0
 const SITE_TEXTS = {
 
     en: {
-        pageTitle: "Ozden Transfer – a small, free FTP, FTPS and SFTP client",
+        pageTitle: "Ozden FTP – a small, free FTP, FTPS and SFTP client",
         metaDescription: "A small, free, open-source FTP, FTPS and SFTP client for macOS, Windows and Linux: two folders side by side, whole folders in a queue, safe defaults. Try it in your browser.",
         nav: { features: "Features", files: "Your files", download: "Download", source: "GitHub", sourceHint: "The source code on GitHub", language: "Türkçe", languageHint: "Bu sayfa Türkçe", menu: "Sections" },
 
@@ -40,7 +40,7 @@ const SITE_TEXTS = {
         },
 
         why: {
-            label: "Why Ozden Transfer",
+            label: "Why Ozden FTP",
             items: [
                 { icon: "download", title: "A few MB", text: "The window is the web view of your system, the work is done in Rust. No browser is packed into it." },
                 { icon: "done", title: "Never half a file", text: "A copy is written under a temporary name and takes its own name only when it is whole." },
@@ -107,7 +107,7 @@ const SITE_TEXTS = {
                 linuxAppImage: "AppImage",
             },
             notes: {
-                mac: "The app is not signed with a certificate yet, so macOS asks once: when it says \"Ozden Transfer can't be opened\", open System Settings → Privacy & Security and press Open Anyway.",
+                mac: "The app is not signed with a certificate yet, so macOS asks once: when it says that the app can not be opened, open System Settings → Privacy & Security and press Open Anyway.",
                 windows: "The setup files are not signed with a certificate yet: when SmartScreen says \"Windows protected your PC\", press More info, then Run anyway.",
                 linux: "The AppImage carries its own WebKitGTK, so it is larger; give it the right to run: chmod +x Ozden*.AppImage",
             },
@@ -121,7 +121,7 @@ const SITE_TEXTS = {
 
         made: {
             title: "Made with",
-            intro: "The window of Ozden Transfer is a page written with basic.js and the OzdenUI components in their minimal look. This site is made of the same files.",
+            intro: "The window of Ozden FTP is a page written with basic.js and the OzdenUI components in their minimal look. This site is made of the same files.",
             items: [
                 { name: "basic.js", text: "The whole window in plain JavaScript: no markup, no CSS to write, no build step." },
                 { name: "OzdenUI", text: "The components: the two file tables, the queue, the fields, the dialogs, the menus." },
@@ -142,7 +142,7 @@ const SITE_TEXTS = {
     },
 
     tr: {
-        pageTitle: "Ozden Transfer – küçük, ücretsiz FTP, FTPS ve SFTP istemcisi",
+        pageTitle: "Ozden FTP – küçük, ücretsiz FTP, FTPS ve SFTP istemcisi",
         metaDescription: "macOS, Windows ve Linux için küçük, ücretsiz, açık kaynak FTP, FTPS ve SFTP istemcisi: yan yana iki klasör, sıraya giren bütün klasörler, güvenli varsayılanlar. Tarayıcıda deneyin.",
         nav: { features: "Özellikler", files: "Dosyalarınız", download: "İndir", source: "GitHub", sourceHint: "GitHub'da kaynak kod", language: "English", languageHint: "This page in English", menu: "Bölümler" },
 
@@ -158,7 +158,7 @@ const SITE_TEXTS = {
         },
 
         why: {
-            label: "Neden Ozden Transfer",
+            label: "Neden Ozden FTP",
             items: [
                 { icon: "download", title: "Birkaç MB", text: "Pencere, sisteminizin web görünümüdür; işi Rust yapar. İçine ayrıca bir tarayıcı konmadı." },
                 { icon: "done", title: "Yarım dosya yok", text: "Kopya geçici bir adla yazılır, kendi adını ancak tamamlanınca alır." },
@@ -225,7 +225,7 @@ const SITE_TEXTS = {
                 linuxAppImage: "AppImage",
             },
             notes: {
-                mac: "Uygulama henüz bir sertifikayla imzalı değil, bu yüzden macOS bir kez sorar: \"Ozden Transfer açılamıyor\" derse Sistem Ayarları → Gizlilik ve Güvenlik'i açın ve Yine de Aç'a basın.",
+                mac: "Uygulama henüz bir sertifikayla imzalı değil, bu yüzden macOS bir kez sorar: uygulamanın açılamadığını söylerse Sistem Ayarları → Gizlilik ve Güvenlik'i açın ve Yine de Aç'a basın.",
                 windows: "Kurulum dosyaları henüz bir sertifikayla imzalı değil: SmartScreen \"Windows bilgisayarınızı korudu\" derse Ek bilgi'ye, sonra Yine de çalıştır'a basın.",
                 linux: "AppImage kendi WebKitGTK'sını taşır, bu yüzden daha büyüktür; çalışma izni verin: chmod +x Ozden*.AppImage",
             },
@@ -239,7 +239,7 @@ const SITE_TEXTS = {
 
         made: {
             title: "Neyle yapıldı",
-            intro: "Ozden Transfer'in penceresi basic.js ile ve OzdenUI bileşenlerinin minimal görünümüyle yazılmış bir sayfa. Bu site de aynı dosyalardan yapıldı.",
+            intro: "Ozden FTP'nin penceresi basic.js ile ve OzdenUI bileşenlerinin minimal görünümüyle yazılmış bir sayfa. Bu site de aynı dosyalardan yapıldı.",
             items: [
                 { name: "basic.js", text: "Bütün pencere düz JavaScript'le: HTML yok, yazılacak CSS yok, derleme adımı yok." },
                 { name: "OzdenUI", text: "Bileşenler: iki dosya tablosu, kuyruk, alanlar, pencereler, menüler." },

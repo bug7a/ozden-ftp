@@ -2,7 +2,7 @@
 
 /*
 
-sections.js - the website of Ozden Transfer v0.1
+sections.js - the website of Ozden FTP v0.1
 
 THE SECTIONS OF THE PAGE, from the top: the hero with the live demo, what it does, your files, the downloads, what
 it is made with, the footer. Every one is built with the helpers of site.js and the OzdenUI components in their
@@ -13,7 +13,7 @@ basic.js objects.
   the mouse and the wheel, so the page scrolls over it. On a narrow window it is a picture of the app, made smaller.
 
 Started Date: December 2026
-Webpage: https://bug7a.github.io/ozden-transfer/
+Webpage: https://bug7a.github.io/ozden-ftp/
 
 Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
 Licensed under the Apache License, Version 2.0
@@ -51,7 +51,7 @@ Site.createHero = function () {
 
         VGroup({ width: "100%", height: "auto", align: "center top", gap: HERO.gap, clipContent: 0 });
 
-            const logo = Icon({ width: HERO.logo, height: HERO.logo, alt: "The logo of Ozden Transfer: a folder with an arrow to the right and an arrow to the left" });
+            const logo = Icon({ width: HERO.logo, height: HERO.logo, alt: "The logo of Ozden FTP: a folder with an arrow to the right and an arrow to the left" });
             logo.load(SITE_LOGO);
 
             const title = Label({ width: "100%", text: TX.hero.title, bold: 1, textColor: SITE_COLORS.text, textAlign: "center", css: { textWrap: "balance", letterSpacing: "-0.5px" } });
@@ -103,7 +103,7 @@ Site.createDemoButton = function (text) {
     });
 };
 
-// *** WHY OZDEN TRANSFER: its differences at the first look, the size and the care for the files
+// *** WHY OZDEN FTP: its differences at the first look, the size and the care for the files
 
 Site.createWhy = function () {
     const why = Site.startGrid(WHY.minWidth, WHY.gap);
@@ -188,7 +188,7 @@ Site.scrollToDemo = function () {
 Site.createDemoFrame = function (box, appPage) {
     const frame = document.createElement("iframe");
     frame.src = appPage;
-    frame.title = "Ozden Transfer: " + TX.demo.label;
+    frame.title = "Ozden FTP: " + TX.demo.label;
     frame.inert = true; // until the cover is clicked: the Tab key passes over it (and demo/sample.js takes no focus)
     frame.style.position = "absolute";
     frame.style.left = "0px";
@@ -396,7 +396,7 @@ Site.showDownloads = function (system) {
 Site.createSourceBuild = function () {
     const commands = [
         "git clone " + SITE_CONFIG.repositoryURL + ".git",
-        "cd ozden-transfer",
+        "cd ozden-ftp",
         'cargo install tauri-cli --version "^2"',
         TX.download.sourceComment,
         "cargo tauri build",
@@ -476,7 +476,7 @@ Site.createFooter = function () {
         HGroup({ width: "100%", height: "auto", align: "left center", gap: 10, clipContent: 0 });
             const logo = Icon({ width: FOOTER.logo, height: FOOTER.logo, alt: "" });
             logo.load(SITE_LOGO);
-            Label({ text: "Ozden Transfer", fontSize: SITE_TYPE.body, bold: 1, textColor: SITE_COLORS.text });
+            Label({ text: "Ozden FTP", fontSize: SITE_TYPE.body, bold: 1, textColor: SITE_COLORS.text });
             if (SITE_CONFIG.isReleased) Label({ text: SITE_CONFIG.version, fontSize: SITE_TYPE.small, textColor: SITE_COLORS.faintText });
         endGroup();
 

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-view.js — Ozden Transfer v0.3
+view.js — Ozden FTP v0.3
 The connection bar, two file tables and transfer status in OzdenUI Minimal.
 
 Started Date: December 2026
@@ -82,16 +82,15 @@ function tool(key, title, action) {
 
 function field(title, placeholder = "", width = "100%") {
     const params = { onChange: updateSites, styleName, titleText: tx(title), placeholder, width, required: 0, minLength: 0,
-        maxLength: 255, warningText: "", rightPadding: 10 };
+        maxLength: 255, warningText: "" };
     let input;
     if (title === "Password") {
-        input = PasswordField({ ...params, rightPadding: 32, showPasswordHintText: tx("Show password"),
+        // WHY no rightPadding: the field places the eye at its end and keeps the text off it by its own padding.
+        input = PasswordField({ ...params, showPasswordHintText: tx("Show password"),
             hidePasswordHintText: tx("Hide password") });
         input.input.inputElement.autocomplete = "off";
-        // WHY: the eye stands 10 px from the edge, as the text of the other fields; rightPadding keeps the text off it.
-        input.leftBox.css = { paddingRight: "0px" };
     } else {
-        input = TextField(params);
+        input = TextField({ ...params, rightPadding: 10 });
     }
     input.css = { minWidth: "0px" };
     if (width !== "100%") input.shrink = 0;
