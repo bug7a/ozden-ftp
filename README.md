@@ -1,73 +1,155 @@
+<img src="docs/images/logo.png" width="72" alt="The logo of Ozden Transfer: a folder with two arrows, one of them yellow, in a dark square">
+
 # Ozden Transfer
 
-Buğra Özden’in basic.js ve OzdenUI Minimal ile geliştirdiği küçük masaüstü FTP istemcisi. Dosya işlemlerini Tauri 2 üzerinden Rust yürütür. Uygulama, sistemin açık veya koyu temasını ve Türkçe ya da İngilizce dilini açılışta seçer.
+A small, free FTP, FTPS and SFTP client for macOS, Windows and Linux: the folder of your computer and the folder of
+the server side by side, whole folders in a queue, and defaults that keep your files safe. It follows the light or
+dark look of the system and opens in English or Turkish.
 
-## Başlangıç
+**[Download](https://github.com/bug7a/ozden-transfer/releases/latest)** · **[Website](https://bug7a.github.io/ozden-transfer/)**,
+with a live demo of its real window
 
-1. Sunucu adı, port, kullanıcı adı ve parolayı gir. Adres alanına yalnızca sunucu adını yaz. Örneğin `ftp.example.com`.
-2. Varsayılan FTPS seçeneği port 21 üzerinde açık TLS kullanır. Sunucunun sertifikası doğrulanamazsa bağlantı durur. Düz FTP seçildiğinde parola ve dosyalar şifresiz gider. Uygulama bunun için onay ister.
-3. Solda bilgisayardaki, sağda sunucudaki klasörü aç. Bir klasöre girmek için çift tıkla veya seçip Enter'a bas. Yukarı ok bir üst klasöre çıkar. Sol paneldeki klasör düğmesi sistemin klasör seçicisini açar.
-4. Soldan seçtiğin öğeleri **Yükle**, sağdan seçtiklerini **İndir** ile karşı panelde açık olan klasöre kopyala. Seçimi karşı panele sürükleyerek de aktarabilirsin. Kaynaktaki dosyalar korunur.
-5. Artılı klasör düğmesi yeni klasör açar. Seçili dosya veya klasörü sağ tıkla ya da üç nokta menüsünü aç. Silme kalıcıdır. Yalnızca dosyalar ve boş klasörler silinebilir.
+![Ozden Transfer: a folder of the computer and a folder of the server](docs/images/window-light.png)
 
-Durumu, aktarılan boyutu ve hataları pencerenin altından izleyebilirsin. Dosya filtreleri yalnızca açık klasörde çalışır.
+## Why Ozden Transfer
 
-## Toplu aktarım
+- **Small**: the window is the web view of the system, and the work is done in Rust. No browser is packed into it.
+- **Never half a file**: a copy is written under a temporary name and takes its own name only when it is whole.
+- **Encrypted by default**: FTPS is the first choice, SFTP is one click away. Plain FTP works too, after it asks you.
+- **Asked first**: a file with the same name, an SSH server met for the first time, a delete: each waits for your answer.
 
-- Birden fazla dosya veya klasör seçmek için ⌘ veya Ctrl ile tıkla. Shift ile aralık seçebilir, ⌘+A veya Ctrl+A ile görünen satırların tümünü seçebilirsin. Seçtiğin klasörün içeriği, boş alt klasörler dahil kopyalanır. Aynı adlı klasörlerin içeriği birleştirilir.
-- Bilgisayarın dosya yöneticisinden sunucu paneline bıraktığın öğeler için önce hedefi kontrol edip yüklemeyi onayla.
-- **Aktarımlar** bölümünde dosyalar sırayla işlenir. Yeni alt klasörler okundukça toplam öğe sayısı artar. Hız ve kalan süre o anda aktarılan dosyaya aittir. Ok düğmesi listeyi daraltır.
-- Aynı adlı dosya varsa varsayılan seçim **Atla** olur. **Farklı kaydet** ile yeni bir ad seçebilir, hedefin üzerine yazabilir veya yalnızca kaynak daha yeniyse kopyalayabilirsin. FTP ve FTPS için uygulama sunucudan dosyanın değişiklik zamanını ayrıca ister. Bu bilgi alınamazsa otomatik tarih karşılaştırmasıyla üzerine yazmaz. **Kalan çakışmalara da uygula** seçeneği yeni ad verme dışında geçerlidir.
-- **Vazgeç** ile kuyruğu durdurabilirsin. Tamamlanmış kopyalar yerinde kalır. **Yeniden dene** başarısız, iptal edilmiş ve bekleyen öğeleri tekrar işler. Bağlantı koptuysa önce aynı sunucuya bağlan. Klasörler değiştiyse uygulama ilk klasör çiftine dönmek için onay ister.
+## Install
 
-### Kesilen indirme
+Download the file of your system from the [latest release](https://github.com/bug7a/ozden-transfer/releases/latest):
 
-Uygulama açıkken bağlantı kesilirse son yarım indirme için geçici kopya korunabilir. Kaldığı yerden devam etmek için indirilen bölüm 64 KiB'tan büyük olmalı, sunucu dosya boyutunu ve değişiklik zamanını bildirmelidir.
+| System | File |
+|---|---|
+| macOS (Apple Silicon) | `Ozden.Transfer_<version>_aarch64.dmg` |
+| macOS (Intel) | `Ozden.Transfer_<version>_x64.dmg` |
+| Windows | `Ozden.Transfer_<version>_x64-setup.exe` or the `.msi` |
+| Linux | the `.deb`, the `.rpm` or the `.AppImage` |
 
-Uygulama sunucuyu, dosya yollarını, boyutu, tarihi ve geçici kopyanın SHA-256 özetini denetler. Önceden indirilen bölümün tamamını sunucudan tekrar okuyup geçici kopyayla karşılaştırır. Bu nedenle devam işlemi ağ üzerinden tam indirme kadar veri aktarabilir. Yalnız kalan bölümü diske ekler. İçerik uyuşmazsa işlem durur ve mevcut hedef korunur. **Yeniden dene** ile baştan indirebilirsin.
+The apps are not signed with a certificate yet, so the system asks once:
 
-Kuyruğu temizlediğinde, başka bir indirme başlattığında, başka bir sunucuya bağlandığında veya uygulamayı kapattığında yarım kopya korunmaz. İptal ettiğin aktarımlar ve kesilen yüklemeler baştan başlar.
+- **macOS**: when it says "Ozden Transfer can't be opened", open System Settings → Privacy & Security and press
+  **Open Anyway**.
+- **Windows**: when SmartScreen says "Windows protected your PC", press **More info**, then **Run anyway**.
+- **Linux**: the AppImage carries its own WebKitGTK, so it is larger. Give it the right to run:
+  `chmod +x Ozden*.AppImage`.
 
-## Kayıtlı bağlantılar
+## Getting started
 
-- Bağlantı bilgilerini girip **Siteyi kaydet** düğmesine bas. Siteye bir ad ver. Daha sonra sol üstteki listeden seçip bağlanabilirsin. Başka bir site için **Hızlı bağlantı** seçeneğine dön.
-- Parola saklamak isteğe bağlıdır. Bağlanmadan önce parolayı girip siteyi kaydederken sistem anahtarlığı seçeneğini işaretle. Kayıtlı parolayı kullanmak için alanı boş bırak. Kaldırmak için bağlantıyı kesip **Siteyi güncelle** penceresinde işareti kaldır. Silinen siteye ait anahtarlık kaydı da kaldırılır.
-- Kayıtlı bir siteye yeniden bağlanınca iki panel son açık klasörlere döner. **Yer imleri** menüsünden klasör çiftine bir ad verebilir, tek seçimle iki klasöre birlikte dönebilirsin. Bağlantı hedefini değiştirerek güncellemek eski klasörleri, yer imlerini ve önceki parola kaydını kaldırır.
-- Uygulama ayar dizinindeki `sites.json` dosyası adres, kullanıcı adı, anahtar dosyası yolu, yer imleri, son klasörler ve onaylanan sunucu parmak izlerini içerir. Paylaşırken bu bilgilerin özel olabileceğini göz önünde bulundur.
+1. Enter the host, the port, the username and the password. Write only the name of the server in the Host field, Ex:
+   `ftp.example.com`.
+2. FTPS, the default, uses explicit TLS on port 21. When the certificate of the server can not be verified, the
+   connection stops. Plain FTP sends the password and the files without encryption: the app asks before it does.
+3. The folder of your computer is on the left, the folder of the server on the right. Double-click a folder, or select
+   it and press Enter, to open it. The up arrow goes one folder up. The folder button of the left pane opens the folder
+   picker of the system.
+4. **Upload** copies what you selected on the left, **Download** what you selected on the right, into the folder open in
+   the other pane. You can also drag the selection onto the other pane. The source files stay as they are.
+5. The folder button with a plus makes a new folder. Right-click the selected file or folder, or open the three-dot
+   menu, to rename or delete it. A delete can not be undone; only files and empty folders can be deleted.
+
+The status, the size copied and the errors are at the bottom of the window. The filter of a pane works only in its open
+folder.
+
+## Many files at once
+
+- Click with ⌘ or Ctrl to select more than one file or folder, with Shift to select a range, and press ⌘+A or Ctrl+A to
+  select every row shown. A selected folder is copied with everything in it, empty folders too. The contents of two
+  folders with the same name are merged.
+- Items dropped on the server pane from the file manager of your computer are uploaded after you check the destination
+  and confirm.
+- **Transfers** copies the files one after the other. The total grows while new subfolders are read. The speed and the
+  time left belong to the file being copied. The arrow button folds the list.
+- When a file with the same name is there, **Skip** is chosen first. You can also **Save as** a new name, **Replace**
+  the destination, or copy **Only if newer**. On FTP and FTPS the app asks the server for the exact time of the file;
+  when the server can not tell it, nothing is replaced by a comparison of dates. **Apply to remaining conflicts** works
+  for every choice except a new name.
+- **Cancel** stops the queue; the copies that are done stay. **Retry** runs the failed, canceled and waiting items
+  again. After a lost connection, connect to the same server first. When the folders changed, the app asks to go back to
+  the first pair of folders.
+
+### An interrupted download
+
+When the connection is lost while the app is open, the last unfinished download can be kept. To go on from there, the
+part already downloaded must be larger than 64 KiB, and the server must tell the size and the time of the file.
+
+The app checks the server, the paths, the size, the date and the SHA-256 digest of the temporary copy. It reads the
+part already downloaded from the server again and compares it with the temporary copy, so going on can move as much
+data over the network as a whole download; only the rest is written to the disk. When the contents differ, it stops
+and the existing destination is kept. **Retry** then downloads the file from the start.
+
+The unfinished copy is not kept when you clear the queue, start another download, connect to another server or close
+the app. Canceled transfers and interrupted uploads start again from the beginning.
+
+## Saved sites
+
+- Enter the details of a connection and press **Save site**, then give it a name. Later, pick it from the list at the
+  top left and connect. **Quick connect** is for a server that is not saved.
+- Keeping the password is up to you: enter it before you connect, and check the keyring box when you save the site.
+  Leave the field empty to use the kept password. To remove it, disconnect and uncheck the box in **Update site**. When
+  a site is deleted, its keyring entry is deleted too.
+- When you connect to a saved site again, both panes open the folders that were open last. **Bookmarks** gives a pair
+  of folders a name, so one choice opens both. Changing the server of a site clears its folders, its bookmarks and its
+  kept password.
+- `sites.json` in the settings folder of the app holds the addresses, the usernames, the paths of the key files, the
+  bookmarks, the last folders and the fingerprints of the servers you trusted. Keep in mind that this can be private
+  when you share it.
 
 ## SFTP
 
-1. Protokol listesinden **SFTP** seç. Standart port 22'dir. Sunucu özel port kullanıyorsa portu değiştir.
-2. Parolayla bağlan veya **Özel anahtar** düğmesiyle anahtar dosyanı seç. Dosya korumalıysa anahtar parolasını gir. Uygulama bu parolayı saklamaz.
-3. İlk bağlantıda SHA-256 parmak izini sunucu yöneticisinden aldığın değerle karşılaştır. Eşleşirse **Güven ve bağlan** düğmesini kullan. Uygulama sonraki bağlantılarda aynı sunucu adı ve port için parmak izini denetler. Değişiklikte oturum açılmaz. Site silinse bile sunucunun güven kaydı korunur.
+1. Choose **SFTP** in the protocol list. The standard port is 22; change it when the server uses another one.
+2. Connect with a password, or choose your key file with **Private key**. When the key is protected, enter its
+   passphrase. The app does not keep the passphrase.
+3. On the first connection, compare the SHA-256 fingerprint with the one the administrator of the server gave you. When
+   they are the same, press **Trust and connect**. From then on, the app checks the fingerprint for the same host and
+   port, and does not sign in when it changed. The trust of a server stays even when its site is deleted.
 
-## Sınırlar
+## Limits
 
-- 0.3.2 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. FTPS, TLS 1.2 kullanır: her veri bağlantısı girişteki TLS oturumunu sürdürür (vsftpd'nin varsayılan şartı). Yalnızca TLS 1.3 kabul eden bir sunucuya bağlanamaz. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
-- Aktarımlar geçici dosyaya yazılır. Sunucuda yükleme için dosya oluşturma ve yeniden adlandırma yetkisi gerekir. SFTP sunucusu standart yeniden adlandırmayla üzerine yazmayı reddederse desteklenen sunucularda OpenSSH'in atomik değiştirme işlemi denenir. Hedef değiştirilemiyorsa **Yeniden dene** ile **Farklı kaydet** seçeneğini kullan. Bağlantı koparsa sunucuda bir `ozden-….part` dosyası kalabilir.
-- Üzerine yazılan dosya izinlerini korur (örneğin 600 veya 755). FTP ve FTPS'te sunucu listede izinleri gösteriyorsa yeni dosyaya `SITE CHMOD` ile verilir. Sunucu bunu reddederse dosya değişmez, **Farklı kaydet** ile yükleyebilirsin. İndirilen yeni dosya bilgisayarın normal iznini alır.
-- Sembolik bağlantılar ve desteklenmeyen adlar listede atlanır. Bir bağlantıyla aynı adda dosya yüklenmez. Sunucu listesinin okunamayan satırları varsa yeni yüklemeler durabilir. Sunucunun MLSD desteği yoksa LIST denenir.
-- Klasör aktarımında en fazla 128 üst klasör izlenir. Ağ yanıtı beklenirken iptal isteğinin uygulanması gecikebilir.
+- Version 0.3.2 supports passive FTP, explicit FTPS and SFTP. Implicit FTPS is not supported. FTPS uses TLS 1.2: every
+  data connection resumes the TLS session of the login (what vsftpd asks by default), so a server that accepts only
+  TLS 1.3 can not be used. The next steps are in the [plan](plan.md) (Turkish).
+- Transfers are written to a temporary file. To upload, the server must let you create and rename files. When an SFTP
+  server refuses to replace a file with the standard rename, the atomic replace of OpenSSH is tried where the server
+  has it. When the destination can not be replaced, use **Retry** with **Save as**. When the connection is lost, an
+  `ozden-….part` file can stay on the server.
+- A replaced file keeps its permissions (Ex: 600 or 755). On FTP and FTPS, when the server shows them in its listing,
+  the new file gets them with `SITE CHMOD`; when the server refuses, the file is not changed and you can upload it with
+  **Save as**. A new downloaded file gets the normal permissions of your computer.
+- Symbolic links and names the app does not support are skipped in the lists, and no file is uploaded over a link with
+  the same name. When some lines of a server listing can not be read, new uploads can stop. When the server has no
+  MLSD, LIST is used.
+- A folder transfer follows at most 128 levels of folders. A cancel can wait while the app waits for an answer of the
+  network.
 
-## Geliştirme
+## Development
 
-Rust, Perl, C derleyicisi, Tauri 2'nin işletim sistemi bağımlılıkları ve paketleme için Tauri CLI gerekir. Proje kökünde çalıştır.
+You need Rust 1.90 or newer, Perl, a C compiler, the system packages Tauri 2 needs, and the Tauri CLI for the
+installers. Run in the root of the project:
 
 ```sh
 cargo run --locked
 ```
 
-macOS uygulama paketi için aşağıdaki komutu kullan.
+The app bundle of macOS:
 
 ```sh
 cargo tauri build --bundles app -- --locked
 ```
 
-Çıktı `target/release/bundle/macos/Ozden Transfer.app` altında oluşur. Yerel derleme Apple dağıtım imzası taşımaz.
+It is made in `target/release/bundle/macos/Ozden Transfer.app`. A local build is not signed for distribution by Apple.
+The installers of every system are built by GitHub Actions when a version tag is pushed (`.github/workflows/build.yml`).
 
-- `ui/` altında arayüz, basic.js, Open Sans ve kullanılan OzdenUI bileşenleri bulunur. Arayüz için npm veya derleyici gerekmez. Tarayıcıda açılan HTML dosyası tek başına bilgisayara veya sunucuya erişemez.
-- `src-tauri/src/main.rs` pencereyi, IPC komutlarını ve oturumu yönetir. `files.rs` yerel işlemleri ve suppaftp üzerinden aktarımları gerçekleştirir. `batch.rs` kuyruktaki öğeleri işler. `download.rs` yarım indirmeyi doğrular. `sftp.rs` SSH bağlantısını ve SFTP işlemlerini, `sites.rs` profil ve anahtarlık kayıtlarını yönetir.
-- `checks/` içindeki denemeler geçici dizinler ve yalnızca bu bilgisayardan erişilen sunucular kullanır. Python 3 ve OpenSSL gerekir.
+- `ui/`: the interface, with basic.js, Open Sans and the OzdenUI components it uses. It needs no npm and no build step.
+  The HTML file opened in a browser can not reach your computer or a server by itself.
+- `src-tauri/src/main.rs` runs the window, the IPC commands and the session. `files.rs` does the local work and the
+  transfers through suppaftp, `batch.rs` the items of the queue, `download.rs` checks an interrupted download, `sftp.rs`
+  the SSH connection and SFTP, `sites.rs` the profiles and the keyring.
+- The checks in `checks/` use temporary folders and servers that only this computer can reach. They need Python 3 and
+  OpenSSL.
 
 ```sh
 cargo test --locked
@@ -78,14 +160,23 @@ python3 -m pip install --target .checks/ssh asyncssh bcrypt
 PYTHONPATH=.checks/ssh python3 checks/sftp.py
 ```
 
-İlk Python denemesi FTP ve FTPS için klasörleri, çakışmaları, iptali ve yarım bir indirmeyi tamamlama işlemini denetler. İkincisi gerçek Tauri penceresinde çoklu seçim, kuyruk, yeniden deneme ve iki yönlü FTP aktarımını sınar. Pencere test sonunda kapanır. Test sertifikasına yalnızca geçici Rust test bağlantısı güvenir. Sistem sertifika deposu değişmez.
+The first Python check tries folders, conflicts, a cancel and the end of an interrupted download on FTP and FTPS. The
+second one tries a multiple selection, the queue, a retry and transfers both ways in the real Tauri window; the window
+closes at the end. Only the temporary Rust test connection trusts the test certificate: the certificate store of the
+system is not changed.
 
-SFTP denemesi geçici bir sunucuda parola ve parola korumalı anahtar dosyasıyla aktarım yapar. Var olan hedefi değiştirmeyi ve sunucu değişikliği reddettiğinde ilk içeriğin korunmasını denetler. İsteğe bağlı `cargo test --locked keyring_round_trip -- --ignored` denemesi sistem anahtarlığında tek bir rastgele test kaydı oluşturur, okur ve siler.
+The SFTP check copies files on a temporary server with a password and with a key file protected by a passphrase. It
+checks that an existing destination is replaced, and that the first contents stay when the server refuses the change.
+The optional `cargo test --locked keyring_round_trip -- --ignored` makes one random test entry in the keyring of the
+system, reads it and deletes it.
 
-## Lisans
+## License
 
 Apache 2.0 · [LICENSE](LICENSE) · [NOTICE](NOTICE) · [Open Sans](ui/basic/font/open-sans/LICENSE.txt)
 
-Ozden Transfer’i Buğra Özden, OpenAI Codex desteğiyle geliştirdi. OzdenUI bileşenlerinin ve Tauri şablonunun geliştirilmesinde Claude Code kullanıldı.
+Ozden Transfer is made by Buğra Özden, with the help of OpenAI Codex. Claude Code was used to develop the OzdenUI
+components and the Tauri template.
 
-Sağ üstteki bilgi düğmesi **Ozden Transfer Hakkında** penceresini açar. **Lisanslar** bölümünde [bileşenlerin lisanslarını](THIRD-PARTY-NOTICES.txt) çevrimdışı okuyabilirsin. Bağımlılıklar değiştiğinde proje kökünde `cargo fetch --locked` ve ardından `python3 tools/make-notices.py` çalıştır.
+The info button at the top right opens **About Ozden Transfer**. Its **Licenses** part shows the
+[licenses of the components](THIRD-PARTY-NOTICES.txt) offline. When the dependencies change, run
+`cargo fetch --locked` and then `python3 tools/make-notices.py` in the root of the project.
