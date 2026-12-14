@@ -82,6 +82,12 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## 0.3.3 sürümü · 2026-12-15
+
+- Ozden FTP adıyla ilk sürüm (`v0.3.3`, `e8821ac`): bırakma katmanı, PasswordField'in yeni göz yeri, paketlerin ana sayfası `bug7a.github.io/ozden-ftp/`. Dosyalar `Ozden.FTP_0.3.3_...`; boyutlar 0.3.2 ile aynı. Site bu dosyalara geçti (gh-pages `188eded`), JSON-LD'ye `softwareVersion` ve `downloadUrl` eklendi.
+- Denendi: macOS dmg'sinin içi (`Ozden FTP.app`, 0.3.3, kimlik `io.github.bug7a.ozden-transfer`); winpc'de Windows 11: 0.3.2 (Ozden Transfer) kurulu iken 0.3.3 sessiz kuruldu, iki ayrı uygulama oldu (Başlat menüsünde ikisi, kaldırma kaydı ada göre); Ozden FTP açıldı; Ozden Transfer sessiz kaldırılınca ortak veri klasörü (`%APPDATA%\io.github.bug7a.ozden-transfer`) yerinde kaldı; sonra ikisi de kaldırıldı. `try-deb.yml`: .deb Ubuntu 22.04 ve 24.04'te kuruldu ve açıldı. Linux paket adı `ozden-ftp` (0.3.2: `ozden-transfer`), sürüm notu eskisini kaldırmayı söyler.
+- winpc'de pencere açılırken ekranda biri tam ekran oyun oynuyordu; pencere 3 s açık kaldı, resmi oyunu gösterdi ve silindi. Ekranda biri varken winpc'de pencere açılmamalı.
+
 ## Ad yine Ozden FTP; bırakma katmanı · 2026-12-15
 
 - Ad Ozden Transfer → Ozden FTP: pencere, Hakkında, uygulama adı, Cargo paketi `ozden-ftp`, README, GitHub deposu `bug7a/ozden-ftp`, site `bug7a.github.io/ozden-ftp/`, yerel klasörler `__projects/ozden-ftp` ve `webpage-ozden-ftp`. Neden: "Transfer" tek başına FTP programı olduğunu söylemiyordu; Türkçede "Özden Transfer" bir havalimanı servis firması gibi okunuyor (aramada ilk sonuçlar Antalya'daki VIP transferler ve futbol transferleri); "Ozden FTP", "Ozden DB" gibi kısa ve ne olduğu belli.
