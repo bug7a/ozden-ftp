@@ -17,9 +17,11 @@ import time
 import sys
 
 from pyftpdlib.authorizers import DummyAuthorizer
+from pyftpdlib.filesystems import AbstractedFS
 from pyftpdlib.handlers import FTPHandler, TLS_FTPHandler
 from pyftpdlib.ioloop import IOLoop
 from pyftpdlib.servers import FTPServer
+from OpenSSL._util import lib as openssl
 
 
 def check(secure, window=False):
@@ -36,6 +38,8 @@ def check(secure, window=False):
                 path = root / "data" / name
                 path.write_bytes(b"newer remote")
                 os.utime(path, (stamp, stamp))
+            # A link in the folder must not stop an upload with another name.
+            (root / "data" / "www").symlink_to(root / "data" / "timeline.txt")
 
         class Handler(TLS_FTPHandler if secure else FTPHandler):
             def ftp_MDTM(self, path):
@@ -45,9 +49,41 @@ def check(secure, window=False):
                 return super().ftp_MDTM(path)
 
             authorizer = DummyAuthorizer()
-            authorizer.add_user("test", "loopback", str(root / "data"), perm="elradfmw")
+            authorizer.add_user("test", "loopback", str(root / "data"), perm="elradfmwM")
+
+        class QuotaData(Handler.dtp_handler):
+            # A folder named "full" runs out of space in the middle of an upload.
+            def handle_read(self):
+                if self.receive and "/full/" in self.file_obj.name and self.tot_bytes_received > 65536:
+                    self._resp = ("552 Disk quota exceeded.", lambda *args, **kwargs: None)
+                    self.close()
+                    return
+                super().handle_read()
+
+            handle_read_event = handle_read
 
         if secure:
+            # MLSD names the permission bits, as ProFTPD and Pure-FTPd do ("0644", not Python's "0o644").
+            class Files(AbstractedFS):
+                def format_mlsx(self, *args, **kwargs):
+                    for line in super().format_mlsx(*args, **kwargs):
+                        yield line.replace(b"unix.mode=0o", b"unix.mode=0")
+
+            # The data connection must resume the TLS session of the login (vsftpd: require_ssl_reuse).
+            class ReuseData(Handler.dtp_handler):
+                def handle_ssl_established(self):
+                    if not openssl.SSL_session_reused(self.socket._ssl):
+                        self._resp = ("522 SSL connection failed: session reuse required",
+                                      lambda *args, **kwargs: None)
+                        self.close()
+                        return
+                    super().handle_ssl_established()
+
+            def on_connect(self):
+                self._current_facts.append("unix.mode")
+            Handler.on_connect = on_connect
+            Handler.abstracted_fs = Files
+            Handler.dtp_handler = ReuseData
             Handler.tls_control_required = Handler.tls_data_required = True
             Handler.certfile = env["OZDEN_TEST_CERT"] = str(root / "server.pem")
             Handler.keyfile = str(root / "server.key")
@@ -59,6 +95,7 @@ def check(secure, window=False):
             # Exercise the legacy LIST fallback as well as MLSD on the TLS server.
             Handler.proto_cmds = Handler.proto_cmds.copy()
             Handler.proto_cmds.pop("MLSD")
+            Handler.dtp_handler = QuotaData
 
         server = FTPServer(("127.0.0.1", 0), Handler, ioloop=IOLoop())
         env["OZDEN_TEST_PORT"] = str(server.socket.getsockname()[1])
@@ -91,6 +128,7 @@ def check(secure, window=False):
                 assert (root / "data/timeline.txt").read_bytes() == b"latest local"
                 assert (root / "data/unknown.txt").read_bytes() == b"newer remote"
                 assert not list((root / "data").rglob("ozden-*.part"))
+                assert (root / "data/www").is_symlink()
             if window:
                 if (source / "download" / "örnek.bin").read_bytes() != content:
                     raise ValueError("Desktop transfer changed the file")

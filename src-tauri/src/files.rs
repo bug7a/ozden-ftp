@@ -20,18 +20,19 @@ use sha2::{Digest, Sha256};
 #[path = "sftp.rs"]
 pub mod sftp;
 
-use native_tls::TlsConnector;
+use rustls::{pki_types::CertificateDer, ClientConfig};
+use rustls_platform_verifier::Verifier;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
     net::{SocketAddr, TcpStream, ToSocketAddrs},
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant, SystemTime},
 };
-use suppaftp::{
-    list, types::FileType, FtpError, Mode, NativeTlsConnector, NativeTlsFtpStream as Client,
-};
+pub use suppaftp::RustlsFtpStream as Client;
+use suppaftp::{list, types::FileType, FtpError, Mode, RustlsConnector};
 use tempfile::NamedTempFile;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
@@ -42,6 +43,9 @@ const INVALID: &str = "Choose a valid file name.";
 const EXISTS: &str = "An item with that name already exists.";
 const CONFLICT: &str = "File exists";
 const TLS: &str = "TLS failed. Check the certificate and explicit FTPS support.";
+const SPACE: &str = "The server is out of space.";
+pub(crate) const PERMISSIONS: &str =
+    "The server could not keep the permissions of the file. Retry with Save as.";
 const TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Deserialize)]
@@ -59,13 +63,19 @@ pub struct Entry {
     directory: bool,
     size: u64,
     modified: u64,
+    // The permission bits, when the listing shows them: a replaced file keeps them.
+    #[serde(skip)]
+    mode: Option<u32>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Default)]
 pub struct Listing {
     path: String,
     entries: Vec<Entry>,
     skipped: usize,
+    // Symbolic links are not shown, but their names are known: a new file never takes one.
+    #[serde(skip)]
+    links: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -126,6 +136,7 @@ fn server_error(error: FtpError) -> &'static str {
         FtpError::UnexpectedResponse(response) => match response.status.code() {
             421 | 530 => NETWORK,
             425 | 426 => "Data connection failed. Check passive FTP support.",
+            452 | 552 => SPACE,
             _ => REMOTE,
         },
         FtpError::SecureError(_) => TLS,
@@ -141,6 +152,29 @@ fn connect_socket(host: &str, port: u16) -> Result<TcpStream> {
         .ok_or("Cannot reach the server. Check the host and port.")
 }
 
+fn tls_config(extra_roots: Vec<CertificateDer<'static>>) -> Result<Arc<ClientConfig>> {
+    // WHY ring: it builds on every desktop without a C toolchain (as Ozden DB); the
+    // post-quantum key exchange of aws-lc-rs is not offered by FTP servers.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let verifier = if extra_roots.is_empty() {
+        Verifier::new(provider.clone())
+    } else {
+        Verifier::new_with_extra_roots(extra_roots, provider.clone())
+    }
+    .map_err(|_| TLS)?;
+    // WHY TLS 1.2: every data connection must resume the session of the login, and rustls
+    // uses a TLS 1.3 ticket once; an upload never reads the new ticket of the server, so a
+    // few uploads use them up and the server refuses the next one. A 1.2 session resumes again and again.
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS12])
+        .map_err(|_| TLS)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(verifier))
+        .with_no_client_auth();
+    Ok(Arc::new(config))
+}
+
 impl Login {
     pub fn from_target(target: crate::sites::Target, password: String) -> Self {
         Self {
@@ -153,10 +187,13 @@ impl Login {
     }
 
     pub fn open(self) -> Result<Client> {
-        self.connect(TlsConnector::builder())
+        self.connect(vec![])
     }
 
-    fn connect(self, builder: native_tls::TlsConnectorBuilder) -> Result<Client> {
+    // The certificate is checked by the trust store of the system. One config for the
+    // login and every data connection: its session cache lets them resume the session,
+    // which vsftpd asks by default (require_ssl_reuse).
+    fn connect(self, extra_roots: Vec<CertificateDer<'static>>) -> Result<Client> {
         if !valid(&self.host)
             || !valid(&self.user)
             || !valid(&self.password)
@@ -170,7 +207,7 @@ impl Login {
         let peer = stream.peer_addr().map_err(|_| NETWORK)?;
         let mut client = Client::connect_with_stream(stream).map_err(server_error)?;
         if self.tls {
-            let connector = NativeTlsConnector::from(builder.build().map_err(|_| TLS)?);
+            let connector = RustlsConnector::from(tls_config(extra_roots)?);
             client = client.into_secure(connector, &self.host).map_err(|_| TLS)?;
         }
         client
@@ -196,8 +233,7 @@ pub fn local(path: &Path) -> Result<Listing> {
     let path = path.canonicalize().map_err(|_| LOCAL)?;
     let mut listing = Listing {
         path: path.to_str().ok_or(LOCAL)?.to_owned(),
-        entries: vec![],
-        skipped: 0,
+        ..Listing::default()
     };
     for item in fs::read_dir(path).map_err(|_| LOCAL)? {
         let item = item.map_err(|_| LOCAL)?;
@@ -215,6 +251,7 @@ pub fn local(path: &Path) -> Result<Listing> {
             directory: meta.is_dir(),
             size: meta.len(),
             modified: meta.modified().map(seconds).unwrap_or_default(),
+            mode: None,
         });
     }
     Ok(listing)
@@ -233,7 +270,89 @@ pub fn local_path(listing: &Listing) -> PathBuf {
     PathBuf::from(&listing.path)
 }
 
-fn entries(client: &mut Client) -> Result<Listing> {
+// The permission bits of a listing line: the unix.mode fact of MLSD, the "-rw-r--r--" of LIST.
+fn line_mode(line: &str, machine: bool) -> Option<u32> {
+    if machine {
+        let (facts, _) = line.split_once("; ")?;
+        let value = facts.split(';').find_map(|fact| {
+            let (key, value) = fact.split_once('=')?;
+            key.eq_ignore_ascii_case("unix.mode").then_some(value)
+        })?;
+        return u32::from_str_radix(value, 8).ok().map(|mode| mode & 0o7777);
+    }
+    let bits = line.strip_prefix('-')?.get(..9)?.as_bytes();
+    let mut mode = 0;
+    for (index, &bit) in bits.iter().enumerate() {
+        let flag = b"rwxrwxrwx"[index];
+        let value = 0o400 >> index;
+        let special = [0o4000, 0o2000, 0o1000][index / 3];
+        mode |= match bit {
+            b'-' => 0,
+            b's' | b't' if flag == b'x' => value | special,
+            b'S' | b'T' if flag == b'x' => special,
+            bit if bit == flag => value,
+            _ => return None,
+        };
+    }
+    Some(mode)
+}
+
+// MLSD names a link with a type suppaftp does not read: type=OS.unix=slink:/target.
+fn mlsd_link(line: &str) -> Option<&str> {
+    let (facts, name) = line.split_once("; ")?;
+    let facts = facts.to_ascii_lowercase();
+    (facts.contains("type=os.unix=slink") || facts.contains("type=os.unix=symlink")).then_some(name)
+}
+
+fn read_lines(path: String, lines: Vec<String>, machine: bool) -> Listing {
+    let mut listing = Listing {
+        path,
+        ..Listing::default()
+    };
+    for line in lines {
+        // `ls -l` starts with "total 24"; some servers send it as the first line of LIST.
+        if !machine
+            && line
+                .strip_prefix("total ")
+                .is_some_and(|n| n.trim().parse::<u64>().is_ok())
+        {
+            continue;
+        }
+        let parsed = if machine {
+            list::ListParser::parse_mlsd(&line)
+        } else {
+            line.parse::<list::File>()
+        };
+        let Ok(file) = parsed else {
+            match mlsd_link(&line).filter(|_| machine) {
+                Some(name) if leaf(name).is_ok() => listing.links.push(name.to_owned()),
+                _ => listing.skipped += 1,
+            }
+            continue;
+        };
+        if matches!(file.name(), "." | "..") {
+            continue;
+        }
+        if leaf(file.name()).is_err() {
+            listing.skipped += 1;
+            continue;
+        }
+        if file.is_symlink() {
+            listing.links.push(file.name().to_owned());
+            continue;
+        }
+        listing.entries.push(Entry {
+            name: file.name().to_owned(),
+            directory: file.is_directory(),
+            size: file.size() as u64,
+            modified: seconds(file.modified()),
+            mode: line_mode(&line, machine),
+        });
+    }
+    listing
+}
+
+pub(crate) fn entries(client: &mut Client) -> Result<Listing> {
     let path = client.pwd().map_err(server_error)?;
     let (lines, machine) = match client.mlsd(None) {
         Ok(lines) => (lines, true),
@@ -244,36 +363,7 @@ fn entries(client: &mut Client) -> Result<Listing> {
         }
         Err(error) => return Err(server_error(error)),
     };
-    let mut listing = Listing {
-        path,
-        entries: vec![],
-        skipped: 0,
-    };
-    for line in lines {
-        let parsed = if machine {
-            list::ListParser::parse_mlsd(&line)
-        } else {
-            line.parse::<list::File>()
-        };
-        let Ok(file) = parsed else {
-            listing.skipped += 1;
-            continue;
-        };
-        if matches!(file.name(), "." | "..") {
-            continue;
-        }
-        if file.is_symlink() || leaf(file.name()).is_err() {
-            listing.skipped += 1;
-            continue;
-        }
-        listing.entries.push(Entry {
-            name: file.name().to_owned(),
-            directory: file.is_directory(),
-            size: file.size() as u64,
-            modified: seconds(file.modified()),
-        });
-    }
-    Ok(listing)
+    Ok(read_lines(path, lines, machine))
 }
 
 pub fn remote(client: &mut Client, target: &str) -> Result<Listing> {
@@ -308,13 +398,24 @@ fn local_target(path: &Path, replace: bool) -> Result<()> {
     }
 }
 
+// A disk that ignores case (macOS, Windows) finds the file itself under its new spelling:
+// "index.html" to "Index.html" is a rename, not another item with that name.
+fn case_only(folder: &Path, name: &str, to: &str) -> bool {
+    name != to
+        && name.to_lowercase() == to.to_lowercase()
+        && fs::read_dir(folder)
+            .is_ok_and(|mut items| !items.any(|item| item.is_ok_and(|item| item.file_name() == to)))
+}
+
 pub fn edit_local(path: &Path, edit: Edit) -> Result<()> {
     match edit {
         Edit::Create { name } => fs::create_dir(path.join(leaf(&name)?)),
         Edit::Rename { name, to } => {
             let destination = path.join(leaf(&to)?);
-            local_target(&destination, false).map_err(|_| EXISTS)?;
-            fs::rename(path.join(leaf(&name)?), destination)
+            if !case_only(path, leaf(&name)?, &to) {
+                local_target(&destination, false).map_err(|_| EXISTS)?;
+            }
+            fs::rename(path.join(&name), destination)
         }
         Edit::Delete { name, directory } => {
             let item = path.join(leaf(&name)?);
@@ -332,8 +433,13 @@ pub fn edit_local(path: &Path, edit: Edit) -> Result<()> {
     })
 }
 
-fn remote_target(client: &mut Client, name: &str, replace: bool) -> Result<()> {
-    let listing = entries(client)?;
+// Returns the permission bits of the file it replaces, when the listing shows them.
+fn check_target(
+    client: &mut Client,
+    listing: &Listing,
+    name: &str,
+    replace: bool,
+) -> Result<Option<u32>> {
     if let Some(item) = listing.entries.iter().find(|item| item.name == name) {
         if item.directory {
             return Err(EXISTS);
@@ -341,12 +447,37 @@ fn remote_target(client: &mut Client, name: &str, replace: bool) -> Result<()> {
         if !replace {
             return Err(CONFLICT);
         }
-    } else if listing.skipped > 0 {
+        return Ok(item.mode);
+    }
+    if listing.links.iter().any(|link| link == name) {
+        return Err(EXISTS);
+    }
+    if listing.skipped > 0 {
         return Err("Cannot verify the destination. The listing is incomplete.");
-    } else if client.size(name).is_ok() && !replace {
+    }
+    if client.size(name).is_ok() && !replace {
         return Err(CONFLICT);
     }
-    Ok(())
+    Ok(None)
+}
+
+fn remote_target(client: &mut Client, name: &str, replace: bool) -> Result<Option<u32>> {
+    let listing = entries(client)?;
+    check_target(client, &listing, name, replace)
+}
+
+// A new upload gets the default mode of the server (644): a replaced private file
+// (600) would be readable by every account, a script (755) would stop running.
+fn keep_mode(client: &mut Client, listing: &Listing, temporary: &str, mode: u32) -> Result<()> {
+    let uploaded = listing.entries.iter().find(|item| item.name == temporary);
+    if uploaded.and_then(|item| item.mode) == Some(mode) {
+        return Ok(());
+    }
+    match client.site(format!("CHMOD {mode:o} {temporary}")) {
+        Ok(_) => Ok(()),
+        Err(FtpError::UnexpectedResponse(_)) => Err(PERMISSIONS),
+        Err(error) => Err(server_error(error)),
+    }
 }
 
 pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
@@ -369,11 +500,13 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     .map_err(server_error)
 }
 
+// `here` is the listing of the current folder, read for this job a moment ago.
 fn transfer(
     client: &mut Client,
     path: &Path,
     name: &str,
     replace: bool,
+    here: &Listing,
     flow: &mut Flow<'_>,
 ) -> Result<u64> {
     if flow.job.upload {
@@ -382,21 +515,28 @@ fn transfer(
         }
         let source = File::open(path).map_err(|_| LOCAL)?;
         let expected = source.metadata().map_err(|_| LOCAL)?.len();
-        remote_target(client, name, replace)?;
+        let mode = check_target(client, here, name, replace)?;
         let temporary = format!("ozden-{}.part", uuid::Uuid::new_v4());
         let send = |client: &mut Client| -> Result<u64> {
             let mut data = client.put_with_stream(&temporary).map_err(server_error)?;
-            let sent = flow.copy(source, &mut data, 0, None);
-            if matches!(sent, Err(CANCELED)) {
-                let _ = data.finish();
-                return Err(CANCELED);
-            }
-            let sent = sent?;
+            let sent = match flow.copy(source, &mut data, 0, None) {
+                Err(CANCELED) => {
+                    let _ = data.finish();
+                    return Err(CANCELED);
+                }
+                // The server may have closed the data socket with a reason (552: no space left).
+                Err(error) => return Err(data.finish().err().map_or(error, server_error)),
+                Ok(sent) => sent,
+            };
             data.finish().map_err(server_error)?;
             if expected != sent {
                 return Err("File size changed during transfer.");
             }
-            remote_target(client, name, replace)?;
+            let listing = entries(client)?;
+            check_target(client, &listing, name, replace)?;
+            if let Some(mode) = mode {
+                keep_mode(client, &listing, &temporary, mode)?;
+            }
             flow.check()?;
             client
                 .rename(temporary.as_str(), name)
@@ -443,15 +583,33 @@ fn finish_download(
     }
     if replace {
         local_target(path, true)?;
+        // The replaced file keeps its permissions (a script stays runnable).
+        #[cfg(unix)]
+        if let Ok(meta) = path.symlink_metadata() {
+            temporary
+                .as_file()
+                .set_permissions(meta.permissions())
+                .map_err(|_| LOCAL)?;
+        }
         temporary.persist(path).map_err(|_| LOCAL)?;
-    } else {
-        temporary.persist_noclobber(path).map_err(|err| {
-            if err.error.kind() == io::ErrorKind::AlreadyExists {
-                CONFLICT
-            } else {
-                LOCAL
-            }
-        })?;
+        return Ok(count);
+    }
+    let Err(err) = temporary.persist_noclobber(path) else {
+        return Ok(count);
+    };
+    if err.error.kind() == io::ErrorKind::AlreadyExists {
+        return Err(CONFLICT);
+    }
+    // Some disks (exFAT) cannot rename without replacing: claim the name with an
+    // empty file, then replace only that one. The content still arrives whole.
+    match File::options().write(true).create_new(true).open(path) {
+        Ok(_) => (),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Err(CONFLICT),
+        Err(_) => return Err(LOCAL),
+    }
+    if err.file.persist(path).is_err() {
+        let _ = fs::remove_file(path);
+        return Err(LOCAL);
     }
     Ok(count)
 }

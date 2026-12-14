@@ -43,9 +43,10 @@ Kuyruğu temizlediğinde, başka bir indirme başlattığında, başka bir sunuc
 
 ## Sınırlar
 
-- 0.3.2 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
+- 0.3.2 sürümü pasif FTP, explicit FTPS ve SFTP destekler. Implicit FTPS desteği yoktur. FTPS, TLS 1.2 kullanır: her veri bağlantısı girişteki TLS oturumunu sürdürür (vsftpd'nin varsayılan şartı). Yalnızca TLS 1.3 kabul eden bir sunucuya bağlanamaz. Sonraki adımlar [geliştirme planında](plan.md) yer alır.
 - Aktarımlar geçici dosyaya yazılır. Sunucuda yükleme için dosya oluşturma ve yeniden adlandırma yetkisi gerekir. SFTP sunucusu standart yeniden adlandırmayla üzerine yazmayı reddederse desteklenen sunucularda OpenSSH'in atomik değiştirme işlemi denenir. Hedef değiştirilemiyorsa **Yeniden dene** ile **Farklı kaydet** seçeneğini kullan. Bağlantı koparsa sunucuda bir `ozden-….part` dosyası kalabilir.
-- Sembolik bağlantılar ve desteklenmeyen adlar listede atlanır. Sunucu listesinin tamamı okunamazsa yeni yüklemeler durabilir. Sunucunun MLSD desteği yoksa LIST denenir.
+- Üzerine yazılan dosya izinlerini korur (örneğin 600 veya 755). FTP ve FTPS'te sunucu listede izinleri gösteriyorsa yeni dosyaya `SITE CHMOD` ile verilir. Sunucu bunu reddederse dosya değişmez, **Farklı kaydet** ile yükleyebilirsin. İndirilen yeni dosya bilgisayarın normal iznini alır.
+- Sembolik bağlantılar ve desteklenmeyen adlar listede atlanır. Bir bağlantıyla aynı adda dosya yüklenmez. Sunucu listesinin okunamayan satırları varsa yeni yüklemeler durabilir. Sunucunun MLSD desteği yoksa LIST denenir.
 - Klasör aktarımında en fazla 128 üst klasör izlenir. Ağ yanıtı beklenirken iptal isteğinin uygulanması gecikebilir.
 
 ## Geliştirme

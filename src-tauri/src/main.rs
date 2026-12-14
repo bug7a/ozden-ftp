@@ -23,7 +23,6 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-use suppaftp::NativeTlsFtpStream;
 use tauri::{ipc::Channel, Manager, State};
 
 struct Session {
@@ -36,7 +35,7 @@ struct Session {
 }
 
 enum Remote {
-    Ftp(Box<NativeTlsFtpStream>),
+    Ftp(Box<files::Client>),
     Sftp(Ssh),
 }
 

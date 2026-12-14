@@ -32,6 +32,15 @@ pub struct Partial {
     position: u64,
 }
 
+// A temporary file is private (600). 666 under the umask gives the usual mode of a
+// new file (644), so a local web server or another account can read the download.
+fn new_file(folder: &Path) -> io::Result<NamedTempFile> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    builder.tempfile_in(folder)
+}
+
 impl Partial {
     pub(super) fn open(
         flow: &mut Flow<'_>,
@@ -52,7 +61,7 @@ impl Partial {
                 return Ok(saved);
             }
         }
-        let file = NamedTempFile::new_in(path.parent().ok_or(LOCAL)?).map_err(|_| LOCAL)?;
+        let file = new_file(path.parent().ok_or(LOCAL)?).map_err(|_| LOCAL)?;
         Ok(Self {
             identity,
             file,

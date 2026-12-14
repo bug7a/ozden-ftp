@@ -170,6 +170,8 @@ const translations = {
     "Login failed. Check the username and password.": "Oturum açılamadı. Kullanıcı adını ve parolayı kontrol et.",
     "The folder is not empty.": "Klasör boş değil.",
     "Cannot verify the destination. The listing is incomplete.": "Hedef doğrulanamadı. Klasörün tamamı okunamadı.",
+    "The server is out of space.": "Sunucuda yer kalmadı.",
+    "The server could not keep the permissions of the file. Retry with Save as.": "Sunucu dosyanın izinlerini koruyamadı. Farklı kaydet ile yeniden dene.",
     "File size changed during transfer.": "Aktarım sırasında dosya boyutu değişti.",
     "Another operation is running.": "Başka bir işlem devam ediyor.",
     "Operation failed.": "İşlem başarısız oldu.",

@@ -42,6 +42,90 @@ fn local_files() {
         open_local(&local_path(&child), "..").unwrap().entries.len(),
         1
     );
+    // Only the case changes: allowed on a disk that ignores case, another name still is not.
+    fs::write(path.join("index.html"), b"page").unwrap();
+    fs::write(path.join("other.html"), b"other").unwrap();
+    let rename = |name: &str, to: &str| {
+        edit_local(
+            path,
+            Edit::Rename {
+                name: name.into(),
+                to: to.into(),
+            },
+        )
+    };
+    rename("index.html", "Index.html").unwrap();
+    assert!(local(path)
+        .unwrap()
+        .entries
+        .iter()
+        .any(|entry| entry.name == "Index.html"));
+    assert_eq!(rename("Index.html", "other.html"), Err(EXISTS));
+}
+
+#[test]
+fn listing_lines() {
+    let lines = |text: &[&str]| text.iter().map(|line| line.to_string()).collect();
+    let list = read_lines(
+        "/".into(),
+        lines(&[
+            "total 24",
+            "-rw-------    1 user  staff   12 Dec 13 17:21 config.php",
+            "-rwsr-x--T    1 user  staff   12 Dec 13 17:21 tool.sh",
+            "lrwxrwxrwx    1 user  staff   11 Dec 13 17:21 www -> public_html",
+            "drwxr-xr-x    2 user  staff   64 Dec 13 17:21 public_html",
+        ]),
+        false,
+    );
+    let names: Vec<_> = list
+        .entries
+        .iter()
+        .map(|entry| entry.name.as_str())
+        .collect();
+    assert_eq!(names, ["config.php", "tool.sh", "public_html"]);
+    assert_eq!(list.entries[0].mode, Some(0o600));
+    assert_eq!(list.entries[1].mode, Some(0o5750));
+    assert_eq!(
+        (list.skipped, list.links.as_slice()),
+        (0, &["www".to_string()][..])
+    );
+    let machine = read_lines(
+        "/".into(),
+        lines(&[
+            "type=file;size=12;modify=20261213172100;UNIX.mode=0755; tool.sh",
+            "type=OS.unix=slink:/home/site/public_html;modify=20261213172100; www",
+            "type=file;size=3;modify=20261213172100; plain.txt",
+        ]),
+        true,
+    );
+    assert_eq!(machine.entries[0].mode, Some(0o755));
+    assert_eq!(machine.entries[1].mode, None);
+    assert_eq!(
+        (machine.skipped, machine.links.as_slice()),
+        (0, &["www".to_string()][..])
+    );
+}
+
+#[test]
+#[ignore = "OZDEN_TEST_FOLDER: a folder on an exFAT disk (hdiutil create -fs ExFAT)"]
+fn exfat_download() {
+    let folder = PathBuf::from(std::env::var("OZDEN_TEST_FOLDER").unwrap());
+    let path = folder.join(format!("ozden-check-{}.bin", uuid::Uuid::new_v4()));
+    let job = task("test", false);
+    let mut flow = Flow {
+        job: &job,
+        stop: &Stop::default(),
+        progress: &mut |_, _| {},
+        saved: &mut None,
+        server: "loopback",
+    };
+    let partial = Partial::open(&mut flow, &path, "/source".into(), None, None).unwrap();
+    let received = partial.receive(&b"whole"[..], &mut flow).unwrap();
+    let result = received.finish(false, &flow);
+    let content = fs::read(&path);
+    let _ = fs::remove_file(&path);
+    assert_eq!(result, Ok(5));
+    assert_eq!(content.unwrap(), b"whole");
 }
 
 #[test]
@@ -56,20 +140,50 @@ fn round_trip() {
         password: "loopback".into(),
         tls: certificate.is_some(),
     };
-    let mut builder = TlsConnector::builder();
+    let mut roots = vec![];
     if let Some(path) = &certificate {
+        use rustls::pki_types::pem::PemObject;
         assert!(
             login().open().is_err(),
             "untrusted certificate was accepted"
         );
-        builder.add_root_certificate(
-            native_tls::Certificate::from_pem(&fs::read(path).unwrap()).unwrap(),
-        );
+        roots.push(CertificateDer::from_pem_file(path).unwrap());
     }
-    let client = login().connect(builder).unwrap();
+    let client = login().connect(roots).unwrap();
     let mut remote = crate::Remote::Ftp(Box::new(client));
     check_dates(&mut remote);
     exercise(&mut remote);
+    if certificate.is_none() {
+        links_and_quota(&mut remote);
+    }
+}
+
+// The plain server lists with LIST, so a link is an "l" line; its folder "full" runs out of space.
+fn links_and_quota(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    fs::write(local.join("www"), b"file").unwrap();
+    assert!(matches!(
+        run(remote, local, &task("www", true)),
+        Err(EXISTS)
+    ));
+    let Remote::Ftp(client) = remote else {
+        unreachable!()
+    };
+    edit_remote(
+        client,
+        Edit::Create {
+            name: "full".into(),
+        },
+    )
+    .unwrap();
+    fs::create_dir(local.join("full")).unwrap();
+    fs::write(local.join("full/big.bin"), vec![1u8; 600_001]).unwrap();
+    let mut big = task("big.bin", true);
+    big.parents = vec!["full".into()];
+    assert!(matches!(run(remote, local, &big), Err(SPACE)));
+    assert_eq!(remote.browse("").unwrap().path, original);
 }
 
 #[test]
@@ -194,6 +308,13 @@ fn check_dates(remote: &mut Remote) {
             .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
             .unwrap();
     };
+    fs::write(local.join("fresh.txt"), b"new").unwrap();
+    let fresh = run(remote, local, &task("fresh.txt", true));
+    assert!(
+        matches!(fresh, Ok(Outcome::Done { bytes: 3 })),
+        "{:?}",
+        fresh.err()
+    );
     let name = "timeline.txt";
     let mut job = task(name, true);
     set_time(name, stamp - 45);
@@ -215,7 +336,8 @@ fn check_dates(remote: &mut Remote) {
     assert_eq!(fs::read(local.join(name)).unwrap(), b"newer remote");
     set_time(name, stamp + 1);
     job.upload = true;
-    assert!(matches!(run(remote, local, &job), Ok(Outcome::Done { .. })));
+    let got = run(remote, local, &job);
+    assert!(matches!(got, Ok(Outcome::Done { .. })), "{:?}", got.err());
     for upload in [true, false] {
         let mut missing = task("unknown.txt", upload);
         set_time(&missing.name, stamp + 1);
@@ -390,6 +512,15 @@ fn exercise(remote: &mut Remote) {
     file.save_as = Some("other.bin".into());
     run(remote, &download, &file).unwrap();
     assert_eq!(fs::read(download.join("site/other.bin")).unwrap(), bytes);
+    // A download has the mode of a new file of this account, not the 600 of a temporary file.
+    #[cfg(unix)]
+    {
+        fs::write(download.join("probe"), b"").unwrap();
+        assert_eq!(
+            mode(&download.join("site/other.bin")),
+            mode(&download.join("probe"))
+        );
+    }
     file.save_as = None;
     fs::write(&target, b"old").unwrap();
     file.policy = Policy::Newer;
@@ -420,10 +551,20 @@ fn exercise(remote: &mut Remote) {
     file.save_as = None;
     file.upload = true;
     fs::write(local.join("site").join(name), b"changed").unwrap();
+    // A replaced file keeps its permissions on the server and on this computer.
+    set_mode(remote, name, 0o600);
     run(remote, local, &file).unwrap();
+    assert_eq!(remote_mode(remote, name), Some(0o600));
     file.upload = false;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     run(remote, &download, &file).unwrap();
     assert_eq!(fs::read(&target).unwrap(), b"changed");
+    #[cfg(unix)]
+    assert_eq!(mode(&target), 0o755);
     if matches!(remote, Remote::Sftp(_)) {
         let mut keep = task("keep.bin", true);
         keep.parents = file.parents.clone();
@@ -440,6 +581,29 @@ fn exercise(remote: &mut Remote) {
     file.parents = vec!["..".into()];
     assert!(run(remote, &download, &file).is_err());
     assert_eq!(remote.browse("").unwrap().path, original);
+}
+
+#[cfg(unix)]
+fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+fn set_mode(remote: &mut Remote, name: &str, mode: u32) {
+    remote.browse("site").unwrap();
+    match remote {
+        Remote::Ftp(client) => {
+            client.site(format!("CHMOD {mode:o} {name}")).unwrap();
+        }
+        Remote::Sftp(server) => server.chmod(name, mode),
+    }
+    remote.browse("..").unwrap();
+}
+
+fn remote_mode(remote: &mut Remote, name: &str) -> Option<u32> {
+    let listing = remote.browse("site").unwrap();
+    remote.browse("..").unwrap();
+    listing.entries.iter().find(|e| e.name == name)?.mode
 }
 
 #[test]

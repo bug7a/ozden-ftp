@@ -39,6 +39,8 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - 2026-12-13 — Dosya içeriklerini Rust tarafında akış halinde taşı. Arayüze yalnızca liste, durum ve ilerleme gönder. Büyük dosyalar web görünümünün belleğini doldurmasın.
 - 2026-12-13 — Dosya adlarını iki panelde ayrı ayrı filtrele. Kullanıcı klasör değiştirdiğinde önceki filtre temizlensin.
 - 2026-12-13 — Yüklemeyi geçici bir sunucu adına, indirmeyi hedef klasörde geçici bir dosyaya yap. Aktarım tamamlanınca asıl ada geçir. Böylece başarısız aktarım mevcut içeriği bozmaz.
+- 2026-12-14 — FTPS için native-tls yerine rustls (ring) ve sistemin sertifika deposu (rustls-platform-verifier). Veri bağlantıları girişin TLS oturumunu sürdürür; vsftpd bunu varsayılan olarak ister. TLS 1.2 ile sınırlı: rustls bir TLS 1.3 biletini bir kez kullanır ve yükleme sunucunun yeni biletini okumaz, birkaç yüklemeden sonra sunucu reddeder.
+- 2026-12-14 — Üzerine yazılan dosya izinlerini korur: SFTP `setstat`, FTP `SITE CHMOD` (izin listede görünüyorsa). Korunamazsa eski dosya yerinde kalır ve Farklı kaydet önerilir; gizli bir dosya sessizce herkese açılmaz.
 
 ## 0.1 doğrulama kaydı · 2026-12-13
 
@@ -79,6 +81,12 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Chrome üzerinde örnek kuyrukla 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema incelendi. Rust testleri, biçim denetimi, Clippy ve JavaScript sözdizimi denetimi geçti.
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
+
+## Claude hata raporu düzeltmeleri · 2026-12-14
+
+- [hata-rapor-claude.md](hata-rapor-claude.md) içindeki 13 hata düzeltildi. FTPS oturum sürdürme, izin koruma, sembolik bağlantı, kota, "total" satırı ve indirme izni için denemeler eklendi; deneme sunucusu artık oturum sürdürmeyi şart koşar ve MLSD'de izinleri gösterir. exFAT denemesi `exfat_download` (isteğe bağlı, disk görüntüsüyle) geçti.
+- İki klasör derindeki 10 küçük dosya (komut başına 40 ms gecikme): 18,8 s → 8,9 s, komut 449 → 219.
+- Rust testleri, FTP / FTPS / SFTP denemeleri, Tauri pencere denemesi, fmt ve Clippy geçti. Gerçek vsftpd ile denenmedi (Homebrew paketi TLS desteksiz). Windows ve Linux denenmedi.
 
 ## 0.3.1 düzeltmeleri · 2026-12-13
 

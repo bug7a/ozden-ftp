@@ -156,6 +156,7 @@ pub fn dropped(paths: Vec<PathBuf>) -> Result<Vec<Entry>> {
                 directory: meta.is_dir(),
                 size: meta.len(),
                 modified: meta.modified().map(seconds).unwrap_or_default(),
+                mode: None,
             })
         })
         .collect()
@@ -163,6 +164,37 @@ pub fn dropped(paths: Vec<PathBuf>) -> Result<Vec<Entry>> {
 
 fn find<'a>(listing: &'a Listing, name: &str) -> Option<&'a Entry> {
     listing.entries.iter().find(|e| e.name == name)
+}
+
+impl Remote {
+    // A file deep in a folder on FTP: one CWD and one listing, not a listing of every
+    // folder on the way (each one is a data connection and a few commands).
+    fn enter(&mut self, root: &str, parents: &[String]) -> Result<Listing> {
+        let Remote::Ftp(client) = self else {
+            return Err(REMOTE);
+        };
+        let mut path = root.trim_end_matches('/').to_owned();
+        for part in parents {
+            path.push('/');
+            path.push_str(leaf(part)?);
+        }
+        client.cwd(&path).map_err(server_error)?;
+        super::entries(client)
+    }
+
+    fn restore(&mut self, root: &str) -> Result<()> {
+        let path = match self {
+            Remote::Ftp(client) => {
+                client.cwd(root).map_err(|_| NETWORK)?;
+                client.pwd().map_err(|_| NETWORK)?
+            }
+            Remote::Sftp(_) => self.browse(root).map_err(|_| NETWORK)?.path,
+        };
+        if path != root {
+            return Err(NETWORK);
+        }
+        Ok(())
+    }
 }
 
 impl Job {
@@ -225,20 +257,29 @@ impl Job {
         Ok(local)
     }
 
+    // `here` is the listing of `root`; None: FTP enters the deepest folder at once.
     fn perform(
         &self,
         local: &Path,
         remote: &mut Remote,
-        mut here: Listing,
+        root: &str,
+        here: Option<Listing>,
         flow: &mut Flow<'_>,
     ) -> Result<Outcome> {
-        for part in &self.parents {
-            flow.check()?;
-            if !find(&here, leaf(part)?).is_some_and(|e| e.directory) {
-                return Err(REMOTE);
+        flow.check()?;
+        let here = match here {
+            Some(mut here) => {
+                for part in &self.parents {
+                    flow.check()?;
+                    if !find(&here, leaf(part)?).is_some_and(|e| e.directory) {
+                        return Err(REMOTE);
+                    }
+                    here = remote.browse(part)?;
+                }
+                here
             }
-            here = remote.browse(part)?;
-        }
+            None => remote.enter(root, &self.parents)?,
+        };
         flow.check()?;
         if self.directory {
             return self.folder(local, remote, here);
@@ -307,7 +348,9 @@ impl Job {
         }
         let replace = destination.is_some();
         let bytes = match remote {
-            Remote::Ftp(client) => transfer(client, &local_file, remote_name, replace, flow)?,
+            Remote::Ftp(client) => {
+                transfer(client, &local_file, remote_name, replace, &here, flow)?
+            }
             Remote::Sftp(client) => client.transfer(&local_file, remote_name, replace, flow)?,
         };
         Ok(Outcome::Done { bytes })
@@ -319,19 +362,23 @@ impl Job {
             return Err("Folder tree is too deep.");
         }
         let local = self.local_parent(current)?;
-        let here = remote.browse("")?;
-        let root = here.path.clone();
+        let (root, here) = match remote {
+            Remote::Ftp(client) if !self.parents.is_empty() => {
+                (client.pwd().map_err(server_error)?, None)
+            }
+            _ => {
+                let here = remote.browse("")?;
+                (here.path.clone(), Some(here))
+            }
+        };
         let moves = !self.parents.is_empty() || (self.directory && !self.upload);
         if moves && (!root.starts_with('/') || !valid(&root)) {
             return Err(REMOTE);
         }
-        let result = self.perform(&local, remote, here, flow);
+        let result = self.perform(&local, remote, &root, here, flow);
         // An error inside a subtree must not redirect the next action to that subtree.
         if moves && !matches!(result, Err(NETWORK)) {
-            let restored = remote.browse(&root).map_err(|_| NETWORK)?;
-            if restored.path != root {
-                return Err(NETWORK);
-            }
+            remote.restore(&root)?;
         }
         result
     }

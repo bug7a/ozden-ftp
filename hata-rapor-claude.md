@@ -2,7 +2,7 @@
 
 13 Aralık 2026 · macOS arm64 · İncelenen sürüm `142fcdb`
 
-**Durum:** Hiçbir hata düzeltilmedi, uygulamanın kodu değişmedi. Satır numaraları `142fcdb` sürümüne göre. Codex'in 0.3.1'de düzelttiği beş hata ([hata-raporu.md](hata-raporu.md)) burada yok.
+**Durum (14 Aralık 2026):** 13 hatanın hepsi düzeltildi, her birine bir deneme eklendi ([plan.md](plan.md), "Claude hata raporu düzeltmeleri"). 13. hatanın önerisi (`rightPadding: 10`) simgeyi kımıldatmıyordu; simge alanın sol kutusunun sağ boşluğu kaldırılarak yerine kondu. 1. hata TLS 1.2 ile çözüldü. Aşağıdaki satır numaraları düzeltmeden önceki `142fcdb` sürümüne göre. Codex'in 0.3.1'de düzelttiği beş hata ([hata-raporu.md](hata-raporu.md)) burada yok.
 
 Denemeler uygulamanın ayrı bir kopyasında, bu Mac'te çalışan deneme sunucularıyla yapıldı. İnternetteki gerçek bir sunucu denenmedi. "Düzeltme" satırları öneridir, hiçbiri uygulanıp denenmedi.
 
@@ -128,5 +128,3 @@ Denemeler uygulamanın ayrı bir kopyasında, bu Mac'te çalışan deneme sunucu
 - Finder'dan dosya bırakmak.
 - Uzun süre boşta kalan bağlantı.
 - Sunucunun soru sorarak yaptığı SSH girişi (keyboard-interactive).
-
-Düzeltmek istediklerinin numaralarını yaz.
