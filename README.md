@@ -1,4 +1,4 @@
-# Ozden FTP
+# Ozden Transfer
 
 Buğra Özden’in basic.js ve OzdenUI Minimal ile geliştirdiği küçük masaüstü FTP istemcisi. Dosya işlemlerini Tauri 2 üzerinden Rust yürütür. Uygulama, sistemin açık veya koyu temasını ve Türkçe ya da İngilizce dilini açılışta seçer.
 
@@ -63,7 +63,7 @@ macOS uygulama paketi için aşağıdaki komutu kullan.
 cargo tauri build --bundles app -- --locked
 ```
 
-Çıktı `target/release/bundle/macos/Ozden FTP.app` altında oluşur. Yerel derleme Apple dağıtım imzası taşımaz.
+Çıktı `target/release/bundle/macos/Ozden Transfer.app` altında oluşur. Yerel derleme Apple dağıtım imzası taşımaz.
 
 - `ui/` altında arayüz, basic.js, Open Sans ve kullanılan OzdenUI bileşenleri bulunur. Arayüz için npm veya derleyici gerekmez. Tarayıcıda açılan HTML dosyası tek başına bilgisayara veya sunucuya erişemez.
 - `src-tauri/src/main.rs` pencereyi, IPC komutlarını ve oturumu yönetir. `files.rs` yerel işlemleri ve suppaftp üzerinden aktarımları gerçekleştirir. `batch.rs` kuyruktaki öğeleri işler. `download.rs` yarım indirmeyi doğrular. `sftp.rs` SSH bağlantısını ve SFTP işlemlerini, `sites.rs` profil ve anahtarlık kayıtlarını yönetir.
@@ -86,6 +86,6 @@ SFTP denemesi geçici bir sunucuda parola ve parola korumalı anahtar dosyasıyl
 
 Apache 2.0 · [LICENSE](LICENSE) · [NOTICE](NOTICE) · [Open Sans](ui/basic/font/open-sans/LICENSE.txt)
 
-Ozden FTP’yi Buğra Özden, OpenAI Codex desteğiyle geliştirdi. OzdenUI bileşenlerinin ve Tauri şablonunun geliştirilmesinde Claude Code kullanıldı.
+Ozden Transfer’i Buğra Özden, OpenAI Codex desteğiyle geliştirdi. OzdenUI bileşenlerinin ve Tauri şablonunun geliştirilmesinde Claude Code kullanıldı.
 
-Sağ üstteki bilgi düğmesi **Ozden FTP Hakkında** penceresini açar. **Lisanslar** bölümünde [bileşenlerin lisanslarını](THIRD-PARTY-NOTICES.txt) çevrimdışı okuyabilirsin. Bağımlılıklar değiştiğinde proje kökünde `cargo fetch --locked` ve ardından `python3 tools/make-notices.py` çalıştır.
+Sağ üstteki bilgi düğmesi **Ozden Transfer Hakkında** penceresini açar. **Lisanslar** bölümünde [bileşenlerin lisanslarını](THIRD-PARTY-NOTICES.txt) çevrimdışı okuyabilirsin. Bağımlılıklar değiştiğinde proje kökünde `cargo fetch --locked` ve ardından `python3 tools/make-notices.py` çalıştır.

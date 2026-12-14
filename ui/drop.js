@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-drop.js — Ozden FTP v0.3
+drop.js — Ozden Transfer v0.3
 Panel drag gestures and desktop file drops onto the server pane.
 
 Started Date: December 2026

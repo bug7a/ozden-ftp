@@ -1,6 +1,6 @@
 // Bismillah
 //
-// files.rs — Ozden FTP v0.3.1
+// files.rs — Ozden Transfer v0.3.1
 // One passive session and local file operations for the two panes.
 //
 // Started Date: December 2026

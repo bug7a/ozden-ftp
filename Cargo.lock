@@ -2631,7 +2631,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ozden-ftp"
+name = "ozden-transfer"
 version = "0.3.2"
 dependencies = [
  "base64 0.22.1",

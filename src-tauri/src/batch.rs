@@ -1,6 +1,6 @@
 // Bismillah
 //
-// batch.rs — Ozden FTP v0.3.1
+// batch.rs — Ozden Transfer v0.3.1
 // Expand one folder or copy one file without moving the visible panes.
 //
 // Started Date: December 2026

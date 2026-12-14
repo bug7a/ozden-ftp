@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-sites.js — Ozden FTP v0.2
+sites.js — Ozden Transfer v0.2
 Saved profiles, trusted hosts and pairs of frequently used folders.
 
 Started Date: December 2026
@@ -32,7 +32,7 @@ function siteBar() {
         sites.clear = tool("clear", "Remove key", () => setKey(""));
         sites.marks = SmartButton({ styleName, iconFile: lineIcon("star"),
             labelText: tx("Bookmarks"), onClick: openBookmarks });
-        app.about = tool("info", "About Ozden FTP", AboutDialog.open);
+        app.about = tool("info", "About Ozden Transfer", AboutDialog.open);
         sites.menu = ContextMenu({ styleName, items: [] });
     endGroup();
 }

@@ -1,6 +1,6 @@
 // Bismillah
 //
-// sftp.rs — Ozden FTP v0.3.1
+// sftp.rs — Ozden Transfer v0.3.1
 // SSH host verification, file operations and streaming transfers.
 //
 // Started Date: December 2026

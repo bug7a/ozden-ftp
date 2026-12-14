@@ -1,4 +1,4 @@
-# Ozden FTP 0.3.2 hata raporu (Claude)
+# Ozden Transfer 0.3.2 hata raporu (Claude)
 
 13 Aralık 2026 · macOS arm64 · İncelenen sürüm `142fcdb`
 

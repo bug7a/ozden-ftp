@@ -1,6 +1,6 @@
 // Bismillah
 //
-// sites.rs — Ozden FTP v0.2
+// sites.rs — Ozden Transfer v0.2
 // Persist connection metadata separately from optional system credentials.
 //
 // Started Date: December 2026
@@ -21,7 +21,7 @@ const VAULT: &str = "The system keyring is unavailable. Check access or enter a 
 const MISSING: &str = "Site not found.";
 const DUPLICATE: &str = "Choose a unique name.";
 const KEY_CHANGED: &str = "The server key changed. Connection blocked.";
-const SERVICE: &str = "io.github.bug7a.ozden-ftp";
+const SERVICE: &str = "io.github.bug7a.ozden-transfer";
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

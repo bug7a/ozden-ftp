@@ -1,4 +1,4 @@
-# Ozden FTP 0.3.0 hata raporu
+# Ozden Transfer 0.3.0 hata raporu
 
 13 Aralık 2026 · macOS arm64 · İncelenen sürüm `b9e7b8f`
 

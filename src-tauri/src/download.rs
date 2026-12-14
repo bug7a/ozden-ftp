@@ -1,6 +1,6 @@
 // Bismillah
 //
-// download.rs — Ozden FTP v0.3.1
+// download.rs — Ozden Transfer v0.3.1
 // Validate an interrupted download before asking for the remaining bytes.
 //
 // Started Date: December 2026
