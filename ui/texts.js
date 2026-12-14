@@ -66,6 +66,8 @@ const translations = {
     "Return to the original folders?": "Aktarımın başladığı klasörlere dönülsün mü?",
     "Partial downloads will be removed.": "Yarım kalan geçici indirmeler silinecek.",
     "Drop on the other pane": "Karşı panele bırak",
+    "Drop here to upload": "Yüklemek için buraya bırak",
+    "Drop here to download": "İndirmek için buraya bırak",
     "Desktop drop is unavailable.": "Masaüstünden sürükle bırak kullanılamıyor.",
     "Upload dropped items?": "Bırakılan öğeler yüklensin mi?",
     "This server could not replace the file safely. Retry with Save as.": "Sunucu dosyayı güvenle değiştiremedi. Farklı kaydet ile yeniden dene.",

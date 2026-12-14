@@ -82,6 +82,15 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## Ad yine Ozden FTP; bırakma katmanı · 2026-12-15
+
+- Ad Ozden Transfer → Ozden FTP: pencere, Hakkında, uygulama adı, Cargo paketi `ozden-ftp`, README, GitHub deposu `bug7a/ozden-ftp`, site `bug7a.github.io/ozden-ftp/`, yerel klasörler `__projects/ozden-ftp` ve `webpage-ozden-ftp`. Neden: "Transfer" tek başına FTP programı olduğunu söylemiyordu; Türkçede "Özden Transfer" bir havalimanı servis firması gibi okunuyor (aramada ilk sonuçlar Antalya'daki VIP transferler ve futbol transferleri); "Ozden FTP", "Ozden DB" gibi kısa ve ne olduğu belli.
+- Kimlik ve anahtarlık servisi `io.github.bug7a.ozden-transfer` kaldı: v0.3.2'yi (14 Aralık 2026, "Ozden Transfer" adıyla) kuranların kayıtlı siteleri ve parolaları bunlarla bulunur. Eski site adresine yönlendirme konmadı (kullanıcının kararı): `bug7a.github.io/ozden-transfer/` 404 verir; depo, klon ve indirme adreslerini GitHub kendisi yönlendirir.
+- v0.3.2'nin indirme dosyaları `Ozden.Transfer_0.3.2_...` adında; site onlara bağlanır (`js/site.js`), bir sonraki sürüm `Ozden.FTP_...` olur. README dosyaları sonlarıyla anlatır; macOS uyarısında ad geçmez.
+- Sürüklemede bırakılacak panel yarı saydam bir katmanla tamamen kaplanır, kenarlığı katmanın kendisinde: panelin mavi gölgesi tabloların ve ortadaki çizginin altında kalıp eksik görünüyordu; araç çubuğunun mavi şeridi de kalktı. Ortada "Yüklemek için buraya bırak" / "İndirmek için buraya bırak" ve hedef klasör. Masaüstünden sunucu paneline bırakmada da aynı katman. 0,15 s'de belirir, hemen kaybolur; hareket azaltma açıksa animasyon yok. Sürüklenen nesne katmanın üstünde kalır.
+- Rust testleri 5/5, Tauri pencere denemesi geçti. Katman tarayıcıda fare olaylarıyla denendi (karşı panele girince açık, çıkınca ve bırakınca kapalı, aktarım başladı); Finder'dan gerçek bir sürükleme denenmedi.
+- Bu Mac: `/Applications/Ozden Transfer.app` (0.3.2) Çöp Kutusu'na, yerine `Ozden FTP.app` (yerel derleme, ad-hoc imza). Aynı kimlik, aynı ayar klasörü (`~/Library/Application Support/io.github.bug7a.ozden-transfer/`, 2 kayıtlı site, 1'inin parolası anahtarlıkta). Uygulama açıldı, başlığı "Ozden FTP". İmza değiştiği için macOS, parolası kayıtlı siteye ilk bağlanışta anahtarlık izni sorar. Dock'taki sabit "Ozden Transfer" simgesi Çöp Kutusu'ndaki eski uygulamayı gösterir.
+
 ## Ad ve sürükleme nesnesi · 2026-12-14
 
 - Ad Ozden FTP → Ozden Transfer; GitHub deposu `bug7a/ozden-transfer`, kimlik `io.github.bug7a.ozden-transfer`. Sürüm çıkmamıştı, bu Mac'te kayıtlı site yoktu: veri kaybı olmadı.

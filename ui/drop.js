@@ -19,16 +19,58 @@ function insidePane(pane, x, y) {
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-function markDrop(pane, active) {
-    pane.panel.boxShadow = active ? "inset 0 0 0 2px " + colors.blue : "none";
-    pane.tools.color = active ? Alpha(colors.blue, 0.14) : "transparent";
-}
-
 // The chip sits beside the pointer, not under it, so the rows below stay readable.
 const GHOST_OFFSET = { x: 14, y: 10 };
 const GHOST_MOTION = { duration: 180, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 const GHOST_NAME_WIDTH = 220;
+const GHOST_Z = 1000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+// WHY a cover on page: a border of the pane itself was hidden under the tables and the line between the panes.
+const COVER_INSET = 6;
+const COVER_Z = GHOST_Z - 1;
+const COVER_MOTION = { duration: 150, easing: "ease-out" };
+
+// The pane that takes the drop, covered whole: its border on every side and what a drop does in its middle.
+function createCover(pane) {
+    const upload = pane.remote;
+    let cover = null;
+    createIn(page, () => {
+        cover = VGroup({ align: "center center", color: Alpha(colors.blue, dark ? .14 : .08),
+            border: 2, borderColor: colors.blue, round: 8, padding: 16 });
+            VGroup({ hug: 1, padding: [20, 14], gap: 5, align: "center center", color: colors.paper,
+                border: 1, borderColor: colors.line, round: 8,
+                css: { maxWidth: "100%", boxShadow: "0 6px 18px " + Black(dark ? .5 : .16) } });
+                HGroup({ hug: 1, gap: 8, align: "left center" });
+                    mark(upload ? "right" : "left", colors.blue, 18);
+                    caption(tx(upload ? "Drop here to upload" : "Drop here to download"),
+                        { fontSize: 14, bold: 1, textColor: colors.text });
+                endGroup();
+                cover.folder = caption("", { ellipsis: 1, css: { maxWidth: "100%" } });
+            endGroup();
+        endGroup();
+    });
+    cover.zIndex = COVER_Z;
+    cover.visible = 0;
+    return cover;
+}
+
+function markDrop(pane, active) {
+    active = Boolean(active);
+    if (Boolean(pane.dropping) === active) return;
+    pane.dropping = active;
+    if (!active) {
+        pane.cover.visible = 0;
+        return;
+    }
+    if (!pane.cover) pane.cover = createCover(pane);
+    const rect = pane.panel.elem.getBoundingClientRect();
+    pane.cover.props({ left: rect.left + COVER_INSET, top: rect.top + COVER_INSET,
+        width: rect.width - 2 * COVER_INSET, height: rect.height - 2 * COVER_INSET });
+    pane.cover.folder.plainText = pane.path;
+    pane.cover.visible = 1;
+    if (!reducedMotion.matches) pane.cover.elem.animate([{ opacity: 0 }, { opacity: 1 }], COVER_MOTION);
+}
 
 // A chip that follows the pointer: the dragged file, or the count with a second card behind it.
 function createGhost(entries, x, y) {
@@ -48,7 +90,7 @@ function createGhost(entries, x, y) {
             caption(text, { fontSize: 13, textColor: colors.text, ellipsis: 1, css: { maxWidth: GHOST_NAME_WIDTH + "px" } });
         endGroup();
     });
-    ghost.zIndex = basic.zIndexAbove(page, 1000);
+    ghost.zIndex = basic.zIndexAbove(page, GHOST_Z);
     moveGhost(ghost, x, y);
     if (!reducedMotion.matches) {
         ghost.elem.animate([{ opacity: 0, transform: "scale(0.85)" }, { opacity: 1, transform: "scale(1)" }], GHOST_MOTION);
