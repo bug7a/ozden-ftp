@@ -1,4 +1,4 @@
-# Ozden Transfer
+# Ozden FTP
 
 13 Aralık 2026 · Buğra Özden · Apache 2.0
 

@@ -1,6 +1,6 @@
 // Bismillah
 //
-// Ozden Transfer v0.3.2 — Desktop window and IPC commands.
+// Ozden FTP v0.3.2 — Desktop window and IPC commands.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/
@@ -288,5 +288,5 @@ fn main() {
             third_party_notices
         ])
         .run(tauri::generate_context!())
-        .expect("Could not start Ozden Transfer");
+        .expect("Could not start Ozden FTP");
 }

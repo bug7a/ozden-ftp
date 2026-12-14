@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-window.js — Ozden Transfer v0.3.2
+window.js — Ozden FTP v0.3.2
 Exercise sites and queued transfers through the desktop bridge.
 
 Started Date: December 2026
@@ -25,7 +25,7 @@ SPDX-License-Identifier: Apache-2.0
         for (let i = 0; i < 50 && !Dialog.getTop(); i++) await wait();
         const about = Dialog.getTop();
         const version = await window.__TAURI__.app.getVersion();
-        expect(about?.card.elem.textContent.includes("Ozden Transfer"), "About dialog");
+        expect(about?.card.elem.textContent.includes("Ozden FTP"), "About dialog");
         expect(about.card.elem.textContent.includes(version), "app version");
         const links = [...about.card.elem.querySelectorAll('[role="link"]')];
         expect(links.length === 9 && window.__TAURI__.opener?.openUrl, "project links");
@@ -40,7 +40,7 @@ SPDX-License-Identifier: Apache-2.0
         for (let i = 0; i < 80 && Dialog.getTop() === about; i++) await wait();
         const viewer = Dialog.getTop();
         const text = viewer.card.elem.querySelector("textarea");
-        expect(text?.readOnly && text.value.includes("THIRD-PARTY NOTICES OF OZDEN TRANSFER")
+        expect(text?.readOnly && text.value.includes("THIRD-PARTY NOTICES OF OZDEN FTP")
             && text.value.includes("suppaftp") && text.value.includes("THE TEXTS OF THE LICENSES"),
             "read-only bundled notices");
         viewer.close();

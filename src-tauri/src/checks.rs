@@ -1,6 +1,6 @@
 // Bismillah
 //
-// checks.rs — Ozden Transfer v0.3.1
+// checks.rs — Ozden FTP v0.3.1
 // Local checks and an opt-in loopback round trip.
 //
 // Started Date: December 2026

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-preview.js — Ozden Transfer v0.3
+preview.js — Ozden FTP v0.3
 Browser-only fixture for the OzdenUI screenshot tool.
 
 Started Date: December 2026

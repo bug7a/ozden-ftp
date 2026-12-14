@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-view.js — Ozden Transfer v0.3
+view.js — Ozden FTP v0.3
 The connection bar, two file tables and transfer status in OzdenUI Minimal.
 
 Started Date: December 2026

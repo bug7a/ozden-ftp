@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bismillah
 #
-# make-notices.py - Ozden Transfer
+# make-notices.py - Ozden FTP
 # THIRD-PARTY-NOTICES.txt: the open source parts that go into the app (the Rust crates it links, on every system, read
 # from `cargo metadata`; the font and the library of the page) and the texts of their licenses, each text once with
 # the parts that use it. MIT, BSD and Apache ask for these notices in every copy of the program, so the file goes with
@@ -24,7 +24,7 @@ import sys
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(PROJECT, "THIRD-PARTY-NOTICES.txt")
-APPS = ("ozden-transfer",)
+APPS = ("ozden-ftp",)
 LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|UNLICENSE|COPYRIGHT)([-_.].*)?$", re.IGNORECASE)
 
 # The parts of the page: not crates, written here by hand (a name, what it is, its license, the file of its text)
@@ -112,9 +112,9 @@ def main():
             add_text(users_of_text, text, label)
 
     with open(OUT, "w", encoding="utf-8") as out:
-        out.write("THIRD-PARTY NOTICES OF OZDEN TRANSFER\n\n")
+        out.write("THIRD-PARTY NOTICES OF OZDEN FTP\n\n")
         # WHY one line a paragraph: the window of the licenses (About) wraps it at its own width
-        out.write("Ozden Transfer is free and open source (Apache License 2.0). It is made with the open source parts below. "
+        out.write("Ozden FTP is free and open source (Apache License 2.0). It is made with the open source parts below. "
                   "Each keeps its own license. This file is made by tools/make-notices.py from Cargo.lock.\n\n")
         out.write("THE PARTS OF THE WINDOW\n\n")
         for name, what, license_id, _ in PAGE_PARTS:

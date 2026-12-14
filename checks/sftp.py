@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden Transfer v0.3.1 — Loopback SFTP check with ephemeral host and user keys.
+# Ozden FTP v0.3.1 — Loopback SFTP check with ephemeral host and user keys.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/

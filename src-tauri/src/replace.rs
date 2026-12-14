@@ -1,6 +1,6 @@
 // Bismillah
 //
-// replace.rs — Ozden Transfer v0.3.1
+// replace.rs — Ozden FTP v0.3.1
 // Atomic replacement on SFTP v3 servers with the OpenSSH extension.
 //
 // Started Date: December 2026

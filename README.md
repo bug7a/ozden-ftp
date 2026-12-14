@@ -1,17 +1,17 @@
-<img src="docs/images/logo.png" width="72" alt="The logo of Ozden Transfer: a folder with two arrows, one of them yellow, in a dark square">
+<img src="docs/images/logo.png" width="72" alt="The logo of Ozden FTP: a folder with two arrows, one of them yellow, in a dark square">
 
-# Ozden Transfer
+# Ozden FTP
 
 A small, free FTP, FTPS and SFTP client for macOS, Windows and Linux: the folder of your computer and the folder of
 the server side by side, whole folders in a queue, and defaults that keep your files safe. It follows the light or
 dark look of the system and opens in English or Turkish.
 
-**[Download](https://github.com/bug7a/ozden-transfer/releases/latest)** · **[Website](https://bug7a.github.io/ozden-transfer/)**,
+**[Download](https://github.com/bug7a/ozden-ftp/releases/latest)** · **[Website](https://bug7a.github.io/ozden-ftp/)**,
 with a live demo of its real window
 
-![Ozden Transfer: a folder of the computer and a folder of the server](docs/images/window-light.png)
+![Ozden FTP: a folder of the computer and a folder of the server](docs/images/window-light.png)
 
-## Why Ozden Transfer
+## Why Ozden FTP
 
 - **Small**: the window is the web view of the system, and the work is done in Rust. No browser is packed into it.
 - **Never half a file**: a copy is written under a temporary name and takes its own name only when it is whole.
@@ -20,18 +20,18 @@ with a live demo of its real window
 
 ## Install
 
-Download the file of your system from the [latest release](https://github.com/bug7a/ozden-transfer/releases/latest):
+Download the file of your system from the [latest release](https://github.com/bug7a/ozden-ftp/releases/latest):
 
 | System | File |
 |---|---|
-| macOS (Apple Silicon) | `Ozden.Transfer_<version>_aarch64.dmg` |
-| macOS (Intel) | `Ozden.Transfer_<version>_x64.dmg` |
-| Windows | `Ozden.Transfer_<version>_x64-setup.exe` or the `.msi` |
+| macOS (Apple Silicon) | the `.dmg` that ends with `_aarch64.dmg` |
+| macOS (Intel) | the `.dmg` that ends with `_x64.dmg` |
+| Windows | the file that ends with `_x64-setup.exe`, or the `.msi` |
 | Linux | the `.deb`, the `.rpm` or the `.AppImage` |
 
 The apps are not signed with a certificate yet, so the system asks once:
 
-- **macOS**: when it says "Ozden Transfer can't be opened", open System Settings → Privacy & Security and press
+- **macOS**: when it says that the app can not be opened, open System Settings → Privacy & Security and press
   **Open Anyway**.
 - **Windows**: when SmartScreen says "Windows protected your PC", press **More info**, then **Run anyway**.
 - **Linux**: the AppImage carries its own WebKitGTK, so it is larger. Give it the right to run:
@@ -140,7 +140,7 @@ The app bundle of macOS:
 cargo tauri build --bundles app -- --locked
 ```
 
-It is made in `target/release/bundle/macos/Ozden Transfer.app`. A local build is not signed for distribution by Apple.
+It is made in `target/release/bundle/macos/Ozden FTP.app`. A local build is not signed for distribution by Apple.
 The installers of every system are built by GitHub Actions when a version tag is pushed (`.github/workflows/build.yml`).
 
 - `ui/`: the interface, with basic.js, Open Sans and the OzdenUI components it uses. It needs no npm and no build step.
@@ -174,9 +174,9 @@ system, reads it and deletes it.
 
 Apache 2.0 · [LICENSE](LICENSE) · [NOTICE](NOTICE) · [Open Sans](ui/basic/font/open-sans/LICENSE.txt)
 
-Ozden Transfer is made by Buğra Özden, with the help of OpenAI Codex. Claude Code was used to develop the OzdenUI
+Ozden FTP is made by Buğra Özden, with the help of OpenAI Codex. Claude Code was used to develop the OzdenUI
 components and the Tauri template.
 
-The info button at the top right opens **About Ozden Transfer**. Its **Licenses** part shows the
+The info button at the top right opens **About Ozden FTP**. Its **Licenses** part shows the
 [licenses of the components](THIRD-PARTY-NOTICES.txt) offline. When the dependencies change, run
 `cargo fetch --locked` and then `python3 tools/make-notices.py` in the root of the project.

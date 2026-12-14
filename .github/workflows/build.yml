@@ -1,6 +1,6 @@
 # Bismillah
 #
-# build.yml - Ozden Transfer v0.1
+# build.yml - Ozden FTP v0.1
 # A tag builds the app for every system: push a tag that is the version of src-tauri/Cargo.toml (0.1.0 -> v0.1.0),
 # and GitHub makes a draft release with the installers of macOS (Apple Silicon and Intel), Windows and Linux.
 # Look at the draft on the Releases page of the repository, then publish it.

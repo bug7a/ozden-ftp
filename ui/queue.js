@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-queue.js — Ozden Transfer v0.3.1
+queue.js — Ozden FTP v0.3.1
 Serial transfer queue and conflict handling for both panes.
 
 Started Date: December 2026

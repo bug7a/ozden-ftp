@@ -1,5 +1,5 @@
 [package]
-name = "ozden-transfer"
+name = "ozden-ftp"
 version = "0.3.2"
 edition = "2021"
 rust-version = "1.90"

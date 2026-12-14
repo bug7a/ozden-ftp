@@ -1,6 +1,6 @@
-THIRD-PARTY NOTICES OF OZDEN TRANSFER
+THIRD-PARTY NOTICES OF OZDEN FTP
 
-Ozden Transfer is free and open source (Apache License 2.0). It is made with the open source parts below. Each keeps its own license. This file is made by tools/make-notices.py from Cargo.lock.
+Ozden FTP is free and open source (Apache License 2.0). It is made with the open source parts below. Each keeps its own license. This file is made by tools/make-notices.py from Cargo.lock.
 
 THE PARTS OF THE WINDOW
 

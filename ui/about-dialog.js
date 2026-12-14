@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-about-dialog.js — Ozden Transfer v0.3.2
+about-dialog.js — Ozden FTP v0.3.2
 Application details, contributors, project links and offline licenses.
 
 Started Date: December 2026
@@ -24,9 +24,9 @@ const AboutDialog = {
     ],
     credits: [
         ["Buğra Özden", "Author · bug7a.github.io", "https://bug7a.github.io/"],
-        ["OpenAI Codex", "Assisted with Ozden Transfer development", "https://openai.com/codex/"],
+        ["OpenAI Codex", "Assisted with Ozden FTP development", "https://openai.com/codex/"],
         ["Claude Code", "Helped build OzdenUI components and Tauri template", "https://claude.com/product/claude-code"],
-        ["Source code", "github.com/bug7a/ozden-transfer", "https://github.com/bug7a/ozden-transfer"],
+        ["Source code", "github.com/bug7a/ozden-ftp", "https://github.com/bug7a/ozden-ftp"],
         ["Licenses", "Open source components and licenses"],
     ],
 };
@@ -35,13 +35,13 @@ AboutDialog.open = async function () {
     const compact = window.innerHeight < 580;
     const version = await window.__TAURI__?.app?.getVersion().catch(() => "");
     return Dialog({
-        styleName, width: 546, titleText: tx("About Ozden Transfer"),
+        styleName, width: 546, titleText: tx("About Ozden FTP"),
         content: function (dialog) {
             HGroup({ width: "100%", height: "auto", align: "left center", gap: 12 });
                 const logo = Icon({ width: 56, height: 56, shrink: 0 });
                 logo.load("images/logo.png");
                 VGroup({ height: "auto", width: 1, grow: 1, gap: 2, align: "left top" });
-                    caption("Ozden Transfer", { bold: 1, textColor: colors.text, fontSize: 18 });
+                    caption("Ozden FTP", { bold: 1, textColor: colors.text, fontSize: 18 });
                     const prefix = version ? tx("Version") + " " + version + " · " : "";
                     caption(prefix + tx("Free and open source") + " (Apache 2.0)");
                     caption(tx("A minimal FTP, FTPS and SFTP client."), { textColor: colors.text, fontSize: 13 });

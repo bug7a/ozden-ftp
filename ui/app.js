@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-app.js — Ozden Transfer v0.3.1
+app.js — Ozden FTP v0.3.1
 Connection lifecycle, navigation, confirmations and file operations.
 
 Started Date: December 2026

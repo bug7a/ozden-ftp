@@ -1,6 +1,6 @@
 # Bismillah
 #
-# try-deb.yml - Ozden Transfer v0.1
+# try-deb.yml - Ozden FTP v0.1
 # THE .deb OF A RELEASE, INSTALLED AND STARTED on a clean Ubuntu (24.04 and 22.04, x86_64), before the release is
 # published: apt brings every library it needs, nothing is missing for the app, and the app starts on a virtual screen
 # and is still running after 15 s (its log is kept with the run).

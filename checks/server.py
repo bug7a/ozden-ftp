@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden Transfer v0.3.1 — Isolated FTP/FTPS integration check.
+# Ozden FTP v0.3.1 — Isolated FTP/FTPS integration check.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/
