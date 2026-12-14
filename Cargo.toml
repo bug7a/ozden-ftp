@@ -5,6 +5,11 @@ resolver = "2"
 [profile.dev]
 debug = 0
 
+# A small app (the "App Size" guide of Tauri): the release build takes longer, the app is a few MB.
+# WHY panic = "abort": a panic while the session mutex is held poisons it, and every later request fails anyway.
 [profile.release]
-strip = true
+codegen-units = 1
+lto = true
 opt-level = "s"
+panic = "abort"
+strip = true

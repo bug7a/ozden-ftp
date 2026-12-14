@@ -86,6 +86,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 
 - Ad Ozden FTP → Ozden Transfer; GitHub deposu `bug7a/ozden-transfer`, kimlik `io.github.bug7a.ozden-transfer`. Sürüm çıkmamıştı, bu Mac'te kayıtlı site yoktu: veri kaybı olmadı.
 - Paneller arası sürüklemede imlecin yanında bir nesne gider: tek dosyada simgesi ve adı, birkaç dosyada "N öğe" ve arkasında ikinci bir kart. 0,18 s'de belirir; karşı panelin üstündeyken kenarı mavi olur; bırakınca imlece doğru küçülerek, başka yerde bırakınca yerinde solarak kaybolur. Hareket azaltma açıksa animasyon yok. Simgeyi tabloyla aynı fonksiyon seçer (`entryMark`).
+- Boyut: Ozden DB'nin derleme ayarları (`lto`, `codegen-units = 1`, `panic = "abort"`) eklendi. Program 14,2 MB → 9,1 MB, uygulama 15 → 10 MB, DMG 5,9 MB (Ozden DB: 11 MB, 6,0 MB). 9,7 MB'lık programın 3,1 MB'ı SFTP'nin OpenSSL'i, 0,1 MB'ı libssh2, 0,25 MB'ı rustls'in ring parçası (bağlayıcı haritası ile ölçüldü). Simge (810 KB) kayıpsız sıkıştırmayla küçülmüyor: ağırlığı resmin dokusundan; 256 renk görünür benek bıraktığı için yapılmadı.
 
 ## Claude hata raporu düzeltmeleri · 2026-12-14
 
