@@ -22,6 +22,7 @@ NOTE: still in development: more style packages come; their buttons may be anima
 - content(dialog): any objects in the body (under the message).
 - A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
   scrolls (useScrollBar: 0 -> no bar).
+- A plain text message (no allowHtml) keeps its "\n" as a new line.
 - setStatus(text, type): a line under the content: "error" (red), "success" (green) or "info" (gray).
 - Closes with a button, Escape, a click on the cover (closeOnCover) or close(). onClose(self, reason, buttonKey).
 - Keyboard: Tab stays in the dialog; the first field (else the primary button) gets the focus; the focus goes back to
@@ -703,7 +704,8 @@ const Dialog = function (params = {}) {
                 box.lblTitle.elem.id = id + "-title";
 
                 // LABEL: Message
-                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
+                // WHY pre-line for a plain text: a "\n" of the message starts a new line (a path, a fingerprint).
+                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: (box.allowHtml == 1) ? "normal" : "pre-line", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblMessage.elem.id = id + "-message";
 
                 // GROUP: Fields and content

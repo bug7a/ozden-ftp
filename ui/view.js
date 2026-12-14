@@ -88,6 +88,8 @@ function field(title, placeholder = "", width = "100%") {
         input = PasswordField({ ...params, rightPadding: 32, showPasswordHintText: tx("Show password"),
             hidePasswordHintText: tx("Hide password") });
         input.input.inputElement.autocomplete = "off";
+        // WHY: the eye stands 10 px from the edge, as the text of the other fields; rightPadding keeps the text off it.
+        input.leftBox.css = { paddingRight: "0px" };
     } else {
         input = TextField(params);
     }
@@ -102,7 +104,7 @@ function field(title, placeholder = "", width = "100%") {
 function connectionBar() {
     HGroup({ height: 76, gap: 12, padding: [16, 14], align: "left bottom", shrink: 0,
         clipContent: 0, css: { borderBottom: rule } });
-        VGroup({ width: 106, height: "auto", gap: 4, shrink: 0, clipContent: 0 });
+        VGroup({ width: 106, height: "auto", align: "left top", gap: 4, shrink: 0, clipContent: 0 });
             caption(tx("Protocol"));
             app.protocol = SelectBox({
                 styleName, width: 106, value: "ftps", searchable: 0, ariaLabel: tx("Protocol"),

@@ -254,7 +254,6 @@ async function connectSite() {
         tx("FTP sends your password and files without encryption."), "Connect"))) return tx("Canceled");
     const request = { kind: "connect", target, site: site?.id || null, password: app.password.getValue() };
     app.password.setShowPassword(0);
-    app.password.setValue("");
     let listing;
     try {
         listing = await execute(request);
@@ -270,6 +269,8 @@ async function connectSite() {
         if (!trusted) return tx("Canceled");
         listing = await execute({ ...request, approval: fingerprint });
     }
+    // WHY only now: a failed connection keeps the password, so the person fixes the host and tries again.
+    app.password.setValue("");
     app.connected = true;
     sites.active = site?.id || null;
     showFolder(app.remote, listing);
