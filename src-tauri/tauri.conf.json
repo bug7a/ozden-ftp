@@ -27,7 +27,7 @@
     "publisher": "Bugra Ozden",
     "copyright": "Copyright 2026 Bugra Ozden",
     "license": "Apache-2.0",
-    "homepage": "https://bug7a.github.io/",
+    "homepage": "https://bug7a.github.io/ozden-ftp/",
     "category": "Utility",
     "shortDescription": "A minimal desktop FTP, FTPS and SFTP client",
     "macOS": {
