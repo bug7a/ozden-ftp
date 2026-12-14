@@ -229,8 +229,20 @@ impl Login {
     }
 }
 
+// canonicalize() gives a verbatim path on Windows (\\?\C:\Users): it was shown in the pane and kept in the
+// bookmarks as it is. The drive path without the prefix is the same folder (std adds it back to a long path).
+fn without_verbatim(path: PathBuf) -> PathBuf {
+    let Some(rest) = path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) else {
+        return path;
+    };
+    if rest.as_bytes().get(1) == Some(&b':') {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
 pub fn local(path: &Path) -> Result<Listing> {
-    let path = path.canonicalize().map_err(|_| LOCAL)?;
+    let path = without_verbatim(path.canonicalize().map_err(|_| LOCAL)?);
     let mut listing = Listing {
         path: path.to_str().ok_or(LOCAL)?.to_owned(),
         ..Listing::default()

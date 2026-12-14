@@ -64,6 +64,17 @@ fn local_files() {
 }
 
 #[test]
+fn verbatim_paths() {
+    let plain = |text: &str| without_verbatim(PathBuf::from(text));
+    assert_eq!(plain(r"\\?\C:\Users\demo"), PathBuf::from(r"C:\Users\demo"));
+    assert_eq!(
+        plain(r"\\?\UNC\server\share"),
+        PathBuf::from(r"\\?\UNC\server\share")
+    );
+    assert_eq!(plain("/Users/demo"), PathBuf::from("/Users/demo"));
+}
+
+#[test]
 fn listing_lines() {
     let lines = |text: &[&str]| text.iter().map(|line| line.to_string()).collect();
     let list = read_lines(
