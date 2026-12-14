@@ -86,7 +86,8 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 
 - Ozden FTP adıyla ilk sürüm (`v0.3.3`, `e8821ac`): bırakma katmanı, PasswordField'in yeni göz yeri, paketlerin ana sayfası `bug7a.github.io/ozden-ftp/`. Dosyalar `Ozden.FTP_0.3.3_...`; boyutlar 0.3.2 ile aynı. Site bu dosyalara geçti (gh-pages `188eded`), JSON-LD'ye `softwareVersion` ve `downloadUrl` eklendi.
 - Denendi: macOS dmg'sinin içi (`Ozden FTP.app`, 0.3.3, kimlik `io.github.bug7a.ozden-transfer`); winpc'de Windows 11: 0.3.2 (Ozden Transfer) kurulu iken 0.3.3 sessiz kuruldu, iki ayrı uygulama oldu (Başlat menüsünde ikisi, kaldırma kaydı ada göre); Ozden FTP açıldı; Ozden Transfer sessiz kaldırılınca ortak veri klasörü (`%APPDATA%\io.github.bug7a.ozden-transfer`) yerinde kaldı; sonra ikisi de kaldırıldı. `try-deb.yml`: .deb Ubuntu 22.04 ve 24.04'te kuruldu ve açıldı. Linux paket adı `ozden-ftp` (0.3.2: `ozden-transfer`), sürüm notu eskisini kaldırmayı söyler.
-- winpc'de pencere açılırken ekranda biri tam ekran oyun oynuyordu; pencere 3 s açık kaldı, resmi oyunu gösterdi ve silindi. Ekranda biri varken winpc'de pencere açılmamalı.
+- winpc'de pencere açılırken ekranda biri tam ekran oyun oynuyordu; pencere 3 s açık kaldı, resmi oyunu gösterdi ve silindi. Ekranda biri varken winpc'de pencere açılmamalı: js-components'in `_ai-tools/winpc-window.sh` v2'si önde tam ekran bir program görünce hiçbir şey açmadan durur (Windows'ta henüz çalıştırılmadı: winpc kapalıydı).
+- Bu Mac'e yayımlanan 0.3.3 kuruldu (`Ozden.FTP_0.3.3_aarch64.dmg`'den, yerel derlemenin yerine); açıldı.
 
 ## Ad yine Ozden FTP; bırakma katmanı · 2026-12-15
 
