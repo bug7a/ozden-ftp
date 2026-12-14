@@ -82,14 +82,19 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## Ad ve sürükleme nesnesi · 2026-12-14
+
+- Ad Ozden FTP → Ozden Transfer; GitHub deposu `bug7a/ozden-transfer`, kimlik `io.github.bug7a.ozden-transfer`. Sürüm çıkmamıştı, bu Mac'te kayıtlı site yoktu: veri kaybı olmadı.
+- Paneller arası sürüklemede imlecin yanında bir nesne gider: tek dosyada simgesi ve adı, birkaç dosyada "N öğe" ve arkasında ikinci bir kart. 0,18 s'de belirir; karşı panelin üstündeyken kenarı mavi olur; bırakınca imlece doğru küçülerek, başka yerde bırakınca yerinde solarak kaybolur. Hareket azaltma açıksa animasyon yok. Simgeyi tabloyla aynı fonksiyon seçer (`entryMark`).
+
 ## Claude hata raporu düzeltmeleri · 2026-12-14
 
-- [hata-rapor-claude.md](hata-rapor-claude.md) içindeki 13 hata düzeltildi. FTPS oturum sürdürme, izin koruma, sembolik bağlantı, kota, "total" satırı ve indirme izni için denemeler eklendi; deneme sunucusu artık oturum sürdürmeyi şart koşar ve MLSD'de izinleri gösterir. exFAT denemesi `exfat_download` (isteğe bağlı, disk görüntüsüyle) geçti.
+- Claude hata raporundaki 13 hata (rapor 14 Aralık 2026'da silindi) düzeltildi. FTPS oturum sürdürme, izin koruma, sembolik bağlantı, kota, "total" satırı ve indirme izni için denemeler eklendi; deneme sunucusu artık oturum sürdürmeyi şart koşar ve MLSD'de izinleri gösterir. exFAT denemesi `exfat_download` (isteğe bağlı, disk görüntüsüyle) geçti.
 - İki klasör derindeki 10 küçük dosya (komut başına 40 ms gecikme): 18,8 s → 8,9 s, komut 449 → 219.
 - Rust testleri, FTP / FTPS / SFTP denemeleri, Tauri pencere denemesi, fmt ve Clippy geçti. Gerçek vsftpd ile denenmedi (Homebrew paketi TLS desteksiz). Windows ve Linux denenmedi.
 
 ## 0.3.1 düzeltmeleri · 2026-12-13
 
-- [Hata raporundaki](hata-raporu.md) beş sorunu giderdik. Dosya zamanını doğrulama, yarım indirmenin tamamını karşılaştırma, SFTP üzerinde hedefi koruyarak değiştirme, indirmeyi iptal etme ve doğru kuyruk sonucunu gösterme için testler eklendi.
+- Hata raporundaki beş sorunu (rapor 14 Aralık 2026'da silindi) giderdik. Dosya zamanını doğrulama, yarım indirmenin tamamını karşılaştırma, SFTP üzerinde hedefi koruyarak değiştirme, indirmeyi iptal etme ve doğru kuyruk sonucunu gösterme için testler eklendi.
 - Yerel FTP, FTPS ve SFTP testleri, Tauri pencere denemesi, Rust testleri, Clippy ve JavaScript sözdizimi denetimleri geçti. Genel erişime açık sunucu ile Windows ve Linux denemeleri bekliyor.
 - macOS arm64 paketi oluşturuldu ve bu bilgisayara kuruldu. Uygulama açıldı. Yerel imza, logo ve tek Dock kaydı doğrulandı. Apple dağıtım onayı alınmadı.

@@ -126,11 +126,15 @@ function connectionBar() {
     endGroup();
 }
 
-function fileNameCell(cell, name, row) {
+function entryMark(name, directory) {
     const isCode = /\.(js|ts|css|json|php|html?|xml|py|rs)$/i.test(name);
-    if (row.data.directory) mark("folder", colors.folder, 16, true);
-    else if (isCode) mark("code", colors.blue, 16);
-    else mark("file", colors.file, 16);
+    if (directory) return mark("folder", colors.folder, 16, true);
+    if (isCode) return mark("code", colors.blue, 16);
+    return mark("file", colors.file, 16);
+}
+
+function fileNameCell(cell, name, row) {
+    entryMark(name, row.data.directory);
     Box({ width: 8, height: 1, color: "transparent", shrink: 0 });
     stretchLabel(name, { fontSize: 13, textColor: colors.text, title: name });
 }
