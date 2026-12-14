@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <title>Ozden Transfer – a small, free FTP, FTPS and SFTP client</title>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A small, free, open-source FTP, FTPS and SFTP client for macOS, Windows and Linux: two folders side by side, whole folders in a queue, safe defaults. Try it in your browser.">
+    <meta name="keywords" content="Ozden Transfer, FTP client, SFTP client, FTPS client, file transfer, upload website, SSH file transfer, FileZilla alternative, free, open source, macOS, Windows, Linux, Tauri">
+    <meta name="author" content="Bugra Ozden">
+    <meta name="theme-color" content="#1A1A19">
+    <meta name="color-scheme" content="dark">
+    <meta name="robots" content="index, follow">
+
+    <!-- LANGUAGES: one file, the Turkish page is ?lang=tr (its canonical address is written by js/site.js) -->
+    <link rel="alternate" hreflang="en" href="https://bug7a.github.io/ozden-transfer/">
+    <link rel="alternate" hreflang="tr" href="https://bug7a.github.io/ozden-transfer/?lang=tr">
+    <link rel="alternate" hreflang="x-default" href="https://bug7a.github.io/ozden-transfer/">
+
+    <!-- SOCIAL (link preview). Full addresses: a link preview does not run JavaScript.
+         The picture is the first screen of the page: node test/screenshot.js __projects/webpage-ozden-transfer/index.html --og __projects/webpage-ozden-transfer/images/og-image.jpg -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Ozden Transfer">
+    <meta property="og:title" content="Ozden Transfer – a small, free FTP, FTPS and SFTP client">
+    <meta property="og:description" content="A small, free, open-source FTP, FTPS and SFTP client for macOS, Windows and Linux: two folders side by side, whole folders in a queue, safe defaults. Try it in your browser.">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="tr_TR">
+    <meta property="og:url" content="https://bug7a.github.io/ozden-transfer/">
+    <meta property="og:image" content="https://bug7a.github.io/ozden-transfer/images/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The website of Ozden Transfer: your files and your server, side by side">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <!-- STRUCTURED DATA (schema.org) -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Ozden Transfer",
+        "description": "A small, free FTP, FTPS and SFTP client for macOS, Windows and Linux, with defaults that keep your files safe.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS, Windows, Linux",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "url": "https://bug7a.github.io/ozden-transfer/",
+        "image": "https://bug7a.github.io/ozden-transfer/images/logo.png",
+        "screenshot": "https://bug7a.github.io/ozden-transfer/images/og-image.jpg",
+        "sameAs": ["https://github.com/bug7a/ozden-transfer"],
+        "author": { "@type": "Person", "name": "Buğra Özden", "url": "https://bug7a.github.io/" }
+    }
+    </script>
+
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="apple-touch-icon" href="images/logo.png">
+
+    <!-- LIBRARY FILES (the basic folder of the repository; tools/make-site.sh makes a copy that works alone) -->
+    <link rel="preload" href="basic/font/open-sans/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="basic/font/open-sans/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="basic/basic.min.css">
+    <script src="basic/basic.min.js" type="text/javascript" charset="utf-8"></script>
+    <script src="basic/scroll-bar.min.js" type="text/javascript" charset="utf-8"></script>
+
+    <!-- COMPONENT FILES (OzdenUI, in their minimalDark look) -->
+    <script src="comp/components.min.js" type="text/javascript" charset="utf-8"></script>
+
+    <!-- SITE FILES: the texts, the settings and the look, the sections -->
+    <script src="js/texts.js" type="text/javascript" charset="utf-8"></script>
+    <script src="js/site.js" type="text/javascript" charset="utf-8"></script>
+    <script src="js/sections.js" type="text/javascript" charset="utf-8"></script>
+
+    <!--
+
+    /* Bismillah */
+
+    OZDEN TRANSFER WEBSITE - v0.1
+    - The page of Ozden Transfer (__projects/ozden-transfer): dark, in the minimal look of OzdenUI, drawn with basic.js and the
+      OzdenUI components in their minimalDark packages (js/site.js, js/sections.js), made after the site of Ozden DB.
+      The live demo is the window of the app with the sample answers of demo/sample.js.
+    - Texts: js/texts.js (English, ?lang=tr Turkish)  |  Settings, colors, sizes: js/site.js  |  Notes: readme.md
+    - A copy that works alone, the app in its demo/ folder: tools/make-site.sh (_dist/webpage-ozden-transfer/).
+
+    Started Date: December 2026
+    Webpage: https://bug7a.github.io/ozden-transfer/
+
+    Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+    Licensed under the Apache License, Version 2.0
+    SPDX-License-Identifier: Apache-2.0
+
+    -->
+
+    <style>
+
+        html, body {
+            background-color: #1A1A19;
+        }
+
+        /* The text shown when JavaScript is off */
+        .noscript-box {
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            width: 100%;
+            height: 100%;
+            overflow: auto; /* WHY: basic.css turns off the scrolling of <body>. */
+            padding: 40px 20px;
+            box-sizing: border-box;
+            font-family: opensans, sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.82);
+            text-align: center;
+        }
+
+        .noscript-box a {
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <noscript>
+        <div class="noscript-box">
+            <h1>Ozden Transfer</h1>
+            <p>A small, free and open-source FTP, FTPS and SFTP client for macOS, Windows and Linux, with defaults that
+               keep your files safe. The first release is being prepared.</p>
+            <h2>What it does</h2>
+            <p>Your computer and the server side by side; FTPS, SFTP (a password or a private key file) and plain FTP;
+               saved sites that open with their last folders, passwords in the store of the system; drag and drop,
+               whole folders, a queue with the speed and the time left, Cancel and Retry; a choice for every file with
+               the same name; bookmarks of folder pairs; new folder, rename, delete and a filter.</p>
+            <h2>Your files come first</h2>
+            <p>A file takes its own name only when its copy is whole, nothing is replaced without an answer, the
+               certificate of an FTPS server and the key of an SSH server are checked, and a delete asks first.</p>
+            <p><a href="https://github.com/bug7a/ozden-transfer">Source code</a> ·
+               Apache License 2.0 · Made by Buğra Özden</p>
+            <p>This page is drawn with JavaScript: turn it on to see the live demo.</p>
+        </div>
+    </noscript>
+
+</body>
+
+</html>
