@@ -102,7 +102,8 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
 
 1. Choose **SFTP** in the protocol list. The standard port is 22; change it when the server uses another one.
 2. Connect with a password, or choose your key file with **Private key**. When the key is protected, enter its
-   passphrase. The app does not keep the passphrase.
+   passphrase. The app does not keep the passphrase. A server that asks for the password as a question
+   (keyboard-interactive) works too; a second question, Ex: a code, can not be answered.
 3. On the first connection, compare the SHA-256 fingerprint with the one the administrator of the server gave you. When
    they are the same, press **Trust and connect**. From then on, the app checks the fingerprint for the same host and
    port, and does not sign in when it changed. The trust of a server stays even when its site is deleted.
@@ -114,8 +115,10 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
   TLS 1.3 can not be used. The next steps are in the [plan](plan.md) (Turkish).
 - Transfers are written to a temporary file. To upload, the server must let you create and rename files. When an SFTP
   server refuses to replace a file with the standard rename, the atomic replace of OpenSSH is tried where the server
-  has it. When the destination can not be replaced, use **Retry** with **Save as**. When the connection is lost, an
-  `ozden-….part` file can stay on the server.
+  has it. When the destination can not be replaced, use **Retry** with **Save as**. When the connection is lost or
+  the app is closed during an upload, an `ozden-….part` file can stay on the server.
+- An uploaded file or folder gets its name with whole letters: a Mac can save "ü" as two ("u" and its mark), which is
+  another name for a server. When the server already has the name in the other spelling, that one is used.
 - A replaced file keeps its permissions (Ex: 600 or 755). On FTP and FTPS, when the server shows them in its listing,
   the new file gets them with `SITE CHMOD`; when the server refuses, the file is not changed and you can upload it with
   **Save as**. A new downloaded file gets the normal permissions of your computer.
@@ -127,8 +130,8 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
 
 ## Development
 
-You need Rust 1.90 or newer, Perl, a C compiler, the system packages Tauri 2 needs, and the Tauri CLI for the
-installers. Run in the root of the project:
+You need Rust 1.90 or newer, Perl (on Windows Strawberry Perl), a C compiler, the system packages Tauri 2 needs, and
+the Tauri CLI for the installers. Run in the root of the project:
 
 ```sh
 cargo run --locked
@@ -148,6 +151,9 @@ The installers of every system are built by GitHub Actions when a version tag is
 - `src-tauri/src/main.rs` runs the window, the IPC commands and the session. `files.rs` does the local work and the
   transfers through suppaftp, `batch.rs` the items of the queue, `download.rs` checks an interrupted download, `sftp.rs`
   the SSH connection and SFTP, `sites.rs` the profiles and the keyring.
+- `vendor/ssh2/` is the crate ssh2 0.9.7 with two changed functions: an answer of a server that is not UTF-8 stopped
+  the app. The note at the top of each changed file says what is different. `Cargo.toml` puts it in the place of the
+  released crate.
 - The checks in `checks/` use temporary folders and servers that only this computer can reach. They need Python 3 and
   OpenSSL.
 
@@ -160,13 +166,14 @@ python3 -m pip install --target .checks/ssh asyncssh bcrypt
 PYTHONPATH=.checks/ssh python3 checks/sftp.py
 ```
 
-The first Python check tries folders, conflicts, a cancel and the end of an interrupted download on FTP and FTPS. The
-second one tries a multiple selection, the queue, a retry and transfers both ways in the real Tauri window; the window
-closes at the end. Only the temporary Rust test connection trusts the test certificate: the certificate store of the
-system is not changed.
+The first Python check tries folders, conflicts, a cancel, the end of an interrupted download, names in two spellings
+and a closed data port on FTP and FTPS. The second one tries a multiple selection, the queue, a retry, a drop from the
+desktop and transfers both ways in the real Tauri window; the window closes at the end. Only the temporary Rust test
+connection trusts the test certificate: the certificate store of the system is not changed.
 
 The SFTP check copies files on a temporary server with a password and with a key file protected by a passphrase. It
-checks that an existing destination is replaced, and that the first contents stay when the server refuses the change.
+checks that an existing destination is replaced, that the first contents stay when the server refuses the change, and
+that a refused write (a full disk) is told apart from a lost connection.
 The optional `cargo test --locked keyring_round_trip -- --ignored` makes one random test entry in the keyring of the
 system, reads it and deletes it.
 

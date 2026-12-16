@@ -41,6 +41,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - 2026-12-13 — Yüklemeyi geçici bir sunucu adına, indirmeyi hedef klasörde geçici bir dosyaya yap. Aktarım tamamlanınca asıl ada geçir. Böylece başarısız aktarım mevcut içeriği bozmaz.
 - 2026-12-14 — FTPS için native-tls yerine rustls (ring) ve sistemin sertifika deposu (rustls-platform-verifier). Veri bağlantıları girişin TLS oturumunu sürdürür; vsftpd bunu varsayılan olarak ister. TLS 1.2 ile sınırlı: rustls bir TLS 1.3 biletini bir kez kullanır ve yükleme sunucunun yeni biletini okumaz, birkaç yüklemeden sonra sunucu reddeder.
 - 2026-12-14 — Üzerine yazılan dosya izinlerini korur: SFTP `setstat`, FTP `SITE CHMOD` (izin listede görünüyorsa). Korunamazsa eski dosya yerinde kalır ve Farklı kaydet önerilir; gizli bir dosya sessizce herkese açılmaz.
+- 2026-12-16 — Windows'ta da SFTP için OpenSSL: her sistemde aynı anahtarlar ve sunucular çalışır. Bedeli daha büyük bir Windows programı.
 
 ## 0.1 doğrulama kaydı · 2026-12-13
 
@@ -81,6 +82,20 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Chrome üzerinde örnek kuyrukla 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema incelendi. Rust testleri, biçim denetimi, Clippy ve JavaScript sözdizimi denetimi geçti.
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
+
+## Hata taraması ve 11 düzeltme · 2026-12-16
+
+- Windows: SFTP'de UTF-8 olmayan (Latin-5) bir dosya adı uygulamayı kapatıyordu. `ssh2` 0.9.7'nin `mkpath` fonksiyonu böyle bir adda panik veriyor, sürümde de `panic = "abort"` var. `vendor/ssh2` o sürümün kopyası; iki fonksiyonu değişti (`util.rs`, `session.rs`), `Cargo.toml` onu `[patch.crates-io]` ile kullanıyor. Ad artık Mac'teki gibi atlanır ve sayılır. Düzeltme `ssh2`'nin kendisine gelince kopya kalkar.
+- Windows: SFTP, Windows'un kendi şifreleme kitaplığıyla (WinCNG) derleniyordu. curve25519 / ECDH olmadığı için yeni OpenSSH (10) sunucularına bağlanamıyor, anahtarlardan yalnızca parolasız eski PEM RSA ile giriyordu. `openssl-on-win32` ile OpenSSL kullanılır. Windows'ta derlemek Strawberry Perl ister.
+- Windows: `comp.js`, `comb.png` gibi COM / LPT ile başlayan 4 harfli adlar aygıt adı sanılıp atlanıyordu. Artık yalnızca COM1-9 ve LPT1-9.
+- Mac: "ü"yü iki parça yazan adlar (NFD) sunucuya öyle gidiyor, aynı görünen ikinci bir dosya oluşuyordu. Yüklenen ad birleşik (NFC) yazılır; sunucuda öteki yazılışı varsa o kullanılır (`server_name`). İndirme, yeniden adlandırma ve yeni klasör adı değiştirmez.
+- Mac (Retina): masaüstünden bırakmanın yeri `devicePixelRatio`'ya bölünüyordu, bu yüzden sunucu paneline bırakmak bir şey yapmıyordu. wry yalnızca Windows'ta ekran pikseli verir (Linux için kodu okundu, denenmedi).
+- Uygulama indirme sırasında ya da yarım bir indirmeden sonra kapanınca `.tmpXXXX` dosyası kalıyordu: Tauri süreci hemen bitirir, `NamedTempFile` silinmez. `Stop` dosyanın yolunu tutar, `RunEvent::Exit`'te siler. Yüklemede sunucudaki `ozden-….part` kalabilir (README).
+- Mesajlar: SFTP sunucusu yazmayı reddedince (dolu disk) "Bağlantı kesildi" yerine nedeni söylenir ve oturum sürer; kapalı pasif FTP portu da kopan bağlantı sayılmaz.
+- SFTP: parolayı soru olarak isteyen (keyboard-interactive) sunuculara girilir. Tek deneme yapılır, yanlış parola iki kez sayılmaz.
+- İndirme kuyruğunun ortasında bağlantı kopunca inen dosyalar bilgisayar panelinde hemen görünür.
+- Denendi: Rust testleri (Mac ve Windows 11), FTP / FTPS / SFTP denemeleri, Tauri pencere denemesi (bırakma ve kopan indirme eklendi), fmt, Clippy. Yeni sunucu denemeleri, düzeltme geri alınınca düşüyor. winpc'de uygulamanın kendi SFTP kodu: altı anahtar, parola, Latin-5 ad, OpenSSH 10.3 ile el sıkışma. Mac'te gerçek pencereye AppKit'in sürükleme olayı verildi (fare değil); pencere kapatma ve Cmd+Q ile yarım dosya kalmadı. Windows'ta pencere açılmadı; Linux denenmedi.
+- Bilinen: MLSD olmayan düz FTP sunucusunda boşlukla başlayan bir ad boşluksuz okunur (suppaftp'nin LIST okuyucusu); o dosyaya erişilemez.
 
 ## 0.3.3 sürümü · 2026-12-15
 
