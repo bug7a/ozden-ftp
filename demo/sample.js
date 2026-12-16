@@ -235,8 +235,9 @@ SPDX-License-Identifier: Apache-2.0
         await wait(CONNECT_MS);
         if (!host.endsWith("example.com")) throw ERRORS.unreachable;
         if (request.target.protocol == "sftp" && !state.trusted.includes(host)) {
-            const fingerprint = "SHA256:pX7uQ2mVt0cJY9e4LrW1nHk8sZaB5dFgRo3iTyEwN6M";
-            if (request.approval != fingerprint) throw "VERIFY " + fingerprint;
+            // WHY the whole question: it is the approval too (Store::verify in src-tauri/src/sites.rs)
+            const question = "VERIFY SHA256:pX7uQ2mVt0cJY9e4LrW1nHk8sZaB5dFgRo3iTyEwN6M";
+            if (request.approval != question) throw question;
             state.trusted.push(host);
         }
         state.isConnected = true;

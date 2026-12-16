@@ -247,6 +247,28 @@ function openBookmarks() {
     sites.menu.openBelow(sites.marks);
 }
 
+// The question of the app about a new or a changed server key, before anything is sent to that server.
+async function trustServerKey(target, question) {
+    const [kind, ...keys] = question.split(" ");
+    const place = target.host + " · " + target.port;
+    if (kind === "VERIFY") {
+        return Dialog.confirm({
+            styleName, titleText: tx("Verify server key"), confirmText: tx("Trust and connect"),
+            cancelText: tx("Cancel"),
+            messageText: place + "\n" + keys[0] + "\n" +
+                tx("Compare this fingerprint with the one supplied by the server administrator."),
+        });
+    }
+    const [known, shown] = keys;
+    return Dialog.confirm({
+        styleName, titleText: tx("The server key changed"), confirmText: tx("Trust the new key"),
+        cancelText: tx("Cancel"), danger: 1,
+        messageText: [place, tx("Known key"), known, tx("New key"), shown, "",
+            tx("The server was set up again, or someone stands between you and it. Ask its administrator before you trust the new key."),
+        ].join("\n"),
+    });
+}
+
 async function connectSite() {
     const target = checkedTarget();
     const site = matchingSite();
@@ -258,16 +280,12 @@ async function connectSite() {
     try {
         listing = await execute(request);
     } catch (error) {
-        if (typeof error !== "string" || !error.startsWith("VERIFY SHA256:")) throw error;
-        const fingerprint = error.slice(7);
-        const trusted = await Dialog.confirm({
-            styleName, titleText: tx("Verify server key"), confirmText: tx("Trust and connect"),
-            cancelText: tx("Cancel"), width: 560,
-            messageText: target.host + " · " + target.port + "\n" + fingerprint + "\n" +
-                tx("Compare this fingerprint with the one supplied by the server administrator."),
-        });
-        if (!trusted) return tx("Canceled");
-        listing = await execute({ ...request, approval: fingerprint });
+        if (typeof error !== "string" || !/^(VERIFY|CHANGED) SHA256:/.test(error)) throw error;
+        if (!(await trustServerKey(target, error))) {
+            if (error.startsWith("CHANGED")) throw "The server key changed. Connection blocked.";
+            return tx("Canceled");
+        }
+        listing = await execute({ ...request, approval: error });
     }
     // WHY only now: a failed connection keeps the password, so the person fixes the host and tries again.
     app.password.setValue("");

@@ -213,9 +213,18 @@ function edit(pane, action) {
     });
 }
 
+// WHY: on an empty place the menu of the web view has only Reload, and a reload loses the connection and the queue.
+// The fields keep their menu (Ex: Paste). The keys of a reload are off in tauri.conf.json.
+function blockReloadMenu() {
+    page.on("contextmenu", (self, event) => {
+        if (!event.target.closest("input, textarea")) event.preventDefault();
+    });
+}
+
 function start() {
     createWindow();
     enableDrops();
+    blockReloadMenu();
     paint();
     work(async () => {
         await readPane(app.local);

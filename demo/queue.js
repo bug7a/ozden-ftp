@@ -15,7 +15,9 @@ SPDX-License-Identifier: Apache-2.0
 "use strict";
 
 const transfers = {
-    rows: [], current: null, running: false, canceled: false, nextId: 1,
+    // WHY not 1: the app remembers the last canceled number. After a reload of the window, a new queue that counts
+    // from 1 again would reach it, and that file would end as canceled before it starts.
+    rows: [], current: null, running: false, canceled: false, nextId: Date.now(),
     upload: false, expanded: true, ignored: 0, policy: "ask",
 };
 const disconnected = "Connection lost. Reconnect to the server.";
