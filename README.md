@@ -106,7 +106,11 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
    (keyboard-interactive) works too; a second question, Ex: a code, can not be answered.
 3. On the first connection, compare the SHA-256 fingerprint with the one the administrator of the server gave you. When
    they are the same, press **Trust and connect**. From then on, the app checks the fingerprint for the same host and
-   port, and does not sign in when it changed. The trust of a server stays even when its site is deleted.
+   port. The trust of a server stays even when its site is deleted.
+4. When the key of a server changed, the app shows the known and the new fingerprint and sends nothing before you
+   answer. The server may have been set up again, but someone can also stand between you and it: press **Trust the new
+   key** only after its administrator confirms the new fingerprint. A server that only got one more key of a better type
+   is not asked about, because the app keeps asking for the type it knows.
 
 ## Limits
 
@@ -121,10 +125,14 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
   another name for a server. When the server already has the name in the other spelling, that one is used.
 - A replaced file keeps its permissions (Ex: 600 or 755). On FTP and FTPS, when the server shows them in its listing,
   the new file gets them with `SITE CHMOD`; when the server refuses, the file is not changed and you can upload it with
-  **Save as**. A new downloaded file gets the normal permissions of your computer.
+  **Save as**. An SFTP server is asked only when the new file has other permissions. A new downloaded file gets the
+  normal permissions of your computer.
 - Symbolic links and names the app does not support are skipped in the lists, and no file is uploaded over a link with
-  the same name. When some lines of a server listing can not be read, new uploads can stop. When the server has no
-  MLSD, LIST is used.
+  the same name. When a line of an FTP listing can not be read at all, only a file whose name is in that line can not be
+  uploaded. When the server has no MLSD, LIST is used.
+- Some FTPS servers close a data connection without the end message of TLS. A listing is then taken when the server says
+  it is complete, a download only when its size is right too; when such a server does not tell the size, the file is not
+  saved.
 - A folder transfer follows at most 128 levels of folders. A cancel can wait while the app waits for an answer of the
   network.
 
@@ -166,14 +174,16 @@ python3 -m pip install --target .checks/ssh asyncssh bcrypt
 PYTHONPATH=.checks/ssh python3 checks/sftp.py
 ```
 
-The first Python check tries folders, conflicts, a cancel, the end of an interrupted download, names in two spellings
-and a closed data port on FTP and FTPS. The second one tries a multiple selection, the queue, a retry, a drop from the
+The first Python check tries folders, conflicts, a cancel, the end of an interrupted download, names in two spellings,
+names and lines that can not be read, a closed data port and a data connection that ends without the TLS message on FTP
+and FTPS. The second one tries a multiple selection, the queue, a retry, a drop from the
 desktop and transfers both ways in the real Tauri window; the window closes at the end. Only the temporary Rust test
 connection trusts the test certificate: the certificate store of the system is not changed.
 
 The SFTP check copies files on a temporary server with a password and with a key file protected by a passphrase. It
-checks that an existing destination is replaced, that the first contents stay when the server refuses the change, and
-that a refused write (a full disk) is told apart from a lost connection.
+checks that an existing destination is replaced, that the first contents stay when the server refuses the change, that
+a refused write (a full disk) is told apart from a lost connection, and that a trusted key is found among the RSA, ECDSA
+and Ed25519 keys of a server, while a changed key waits for an answer.
 The optional `cargo test --locked keyring_round_trip -- --ignored` makes one random test entry in the keyring of the
 system, reads it and deletes it.
 

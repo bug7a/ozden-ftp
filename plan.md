@@ -83,6 +83,18 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## İkinci hata taraması ve 5 düzeltme · 2026-12-16
+
+Henüz yayımlanmadı: 0.3.5'te çıkacak.
+
+- SFTP: 0.3.4'e geçen Windows kullanıcıları, 0.3.3'te güvendikleri sunucuya giremiyordu ("Sunucu anahtarı değişti"). WinCNG yalnızca RSA anahtarı istiyordu, OpenSSL önce Ed25519 istiyor: aynı sunucunun parmak izi başka. `sites.json` artık anahtarın türünü de tutar (`kinds`) ve önce o tür istenir (OpenSSH gibi); türü yazılmamış eski kayıtta güvenilen anahtar RSA ve ECDSA arasında aranır. Anahtar gerçekten değiştiyse iki parmak izi gösterilir, kullanıcı onaylayınca yenisi kaydedilir; önceden çıkış yolu yoktu. Onay, sorunun bütün metnidir: yeni sunucuya verilen evet, bilinen bir anahtarın yerine geçmez.
+- SFTP: izin değiştirmeyi reddeden sunucuda (S3 üzerinde AWS Transfer gibi) hiçbir dosyanın üzerine yazılamıyordu. İzinler zaten aynıysa komut gönderilmez.
+- FTP / FTPS: klasörde okunamayan tek bir ad varken yeni yükleme ve yeniden adlandırma duruyordu. Artık yalnızca hiç okunamayan bir satırda geçen ad durdurulur. MLSD'nin `cdir` / `pdir` satırları sayılmaz. LIST'te okunamayan satır artık uydurma bir dosya olarak görünmez (suppaftp'nin `parse()`'ı her satırı ad sayıyordu).
+- FTPS: veri bağlantısını TLS kapanış mesajı (`close_notify`) olmadan kapatan sunucuya bağlanılamıyordu. Liste, sunucu "226" deyince; indirme, boyutu da tutunca kabul edilir.
+- Pencere: boş yerde sağ tıkın tek seçeneği Reload'dı; bağlantıyı ve kuyruğu siliyordu. Menü yalnızca yazı alanlarında açılır, Windows'un F5 / Ctrl+R tuşları `browserAcceleratorKeys: false` ile kapalı. İş numaraları artık 1'den başlamaz: yenilenen pencerede, önceden iptal edilmiş bir numara yeni yüklemeyi başlamadan iptal ediyordu.
+- Testler: `checks/sftp.py`'nin sunucusunun üç tür anahtarı ve izin değiştirmeyen bir klasörü, `checks/server.py`'nin okunamayan adlar gösteren ve TLS mesajı olmadan kapatan klasörleri var; pencere denemesi sağ tık menüsünü ve değişen anahtar sorusunu dener. Düzeltmeler tek tek geri alınınca testleri düşüyor (pencere denemesi bu yolla sınanmadı).
+- Denendi: bütün denetimler Mac'te; SSH denetiminin tamamı ilk kez Windows 11'de (testin iki yeri Windows'a uyduruldu); gerçek pencerede RSA kaydıyla giriş, değişen anahtar ve gerçek sağ tık. Windows'ta ayarın F5'i kapattığı WebView2'den okundu, tuşa basılarak denenmedi. Linux, gerçek AWS Transfer ve Pure-FTPd denenmedi.
+
 ## 0.3.4 sürümü · 2026-12-16
 
 - Aşağıdaki 11 düzeltme (`v0.3.4`, `ef8e113`). Windows dosyaları OpenSSL yüzünden büyüdü: program 6,3 → 10,6 MB, `-setup.exe` 2,6 → 3,7 MB, `.msi` 3,4 → 5,0 MB; ötekiler aynı. Site yenilendi (gh-pages `bd0d874`).
