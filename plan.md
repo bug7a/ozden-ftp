@@ -83,6 +83,11 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## 0.3.4 sürümü · 2026-12-16
+
+- Aşağıdaki 11 düzeltme (`v0.3.4`, `ef8e113`). Windows dosyaları OpenSSL yüzünden büyüdü: program 6,3 → 10,6 MB, `-setup.exe` 2,6 → 3,7 MB, `.msi` 3,4 → 5,0 MB; ötekiler aynı. Site yenilendi (gh-pages `bd0d874`).
+- Denendi: macOS (Apple Silicon) dmg'sinin içi ve penceresi (boş bir ev klasörüyle); winpc'de Windows 11: 0.3.3'ün üstüne sessiz kuruldu (tek kayıt, 0.3.4), pencere açıldı, sonra kaldırıldı; `try-deb.yml`: Ubuntu 22.04 ve 24.04. Denenmedi: Intel dmg, `.msi`, `.rpm`, AppImage.
+
 ## Hata taraması ve 11 düzeltme · 2026-12-16
 
 - Windows: SFTP'de UTF-8 olmayan (Latin-5) bir dosya adı uygulamayı kapatıyordu. `ssh2` 0.9.7'nin `mkpath` fonksiyonu böyle bir adda panik veriyor, sürümde de `panic = "abort"` var. `vendor/ssh2` o sürümün kopyası; iki fonksiyonu değişti (`util.rs`, `session.rs`), `Cargo.toml` onu `[patch.crates-io]` ile kullanıyor. Ad artık Mac'teki gibi atlanır ve sayılır. Düzeltme `ssh2`'nin kendisine gelince kopya kalkar.
