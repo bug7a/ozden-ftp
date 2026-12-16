@@ -1,6 +1,6 @@
 // Bismillah
 //
-// batch.rs — Ozden FTP v0.3.1
+// batch.rs — Ozden FTP v0.3.4
 // Expand one folder or copy one file without moving the visible panes.
 //
 // Started Date: December 2026
@@ -12,7 +12,11 @@
 
 use super::*;
 use crate::Remote;
-use std::sync::atomic::{AtomicU64, Ordering};
+use icu_normalizer::ComposingNormalizerBorrowed;
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Mutex,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,18 +59,34 @@ pub enum Outcome {
 
 pub const CANCELED: &str = "Canceled";
 
+// What another thread does to the running copy: it cancels it, or deletes its unfinished file when the app closes.
 #[derive(Default)]
-pub struct Stop(AtomicU64);
+pub struct Stop {
+    canceled: AtomicU64,
+    unfinished: Mutex<Option<PathBuf>>,
+}
 
 impl Stop {
     pub fn cancel(&self, id: u64) {
-        self.0.store(id, Ordering::Release);
+        self.canceled.store(id, Ordering::Release);
     }
     pub fn check(&self, id: u64) -> Result<()> {
-        if self.0.load(Ordering::Acquire) == id {
+        if self.canceled.load(Ordering::Acquire) == id {
             Err(CANCELED)
         } else {
             Ok(())
+        }
+    }
+    pub(super) fn watch(&self, temporary: &Path) {
+        if let Ok(mut path) = self.unfinished.lock() {
+            *path = Some(temporary.to_owned());
+        }
+    }
+    // WHY: Tauri ends the process at once, so the NamedTempFile of a running or a kept download never deletes
+    // itself. A finished download has its own name by then: there is nothing at this path any more.
+    pub fn discard(&self) {
+        if let Some(path) = self.unfinished.lock().ok().and_then(|mut path| path.take()) {
+            let _ = fs::remove_file(path);
         }
     }
 }
@@ -166,6 +186,25 @@ fn find<'a>(listing: &'a Listing, name: &str) -> Option<&'a Entry> {
     listing.entries.iter().find(|e| e.name == name)
 }
 
+// An app of the Mac saves "ü" as two letters ("u" and its mark). It looks the same, but for the disk of a server it
+// is another name: the file there is not replaced, and a link typed on a page does not find the new one.
+fn composed(name: &str) -> String {
+    const NFC: ComposingNormalizerBorrowed = ComposingNormalizerBorrowed::new_nfc();
+    NFC.normalize(name).into_owned()
+}
+
+// The name an upload takes: the composed one, or the spelling the server already has for it.
+pub(super) fn server_name(here: &Listing, name: &str) -> String {
+    let usual = composed(name);
+    if usual.is_ascii() || find(here, &usual).is_some() {
+        return usual;
+    }
+    here.entries
+        .iter()
+        .find(|entry| composed(&entry.name) == usual)
+        .map_or(usual, |entry| entry.name.clone())
+}
+
 impl Remote {
     // A file deep in a folder on FTP: one CWD and one listing, not a listing of every
     // folder on the way (each one is a data connection and a few commands).
@@ -198,15 +237,38 @@ impl Remote {
 }
 
 impl Job {
+    // Down the folders of the job, one listing for each: the names of the server are compared, not only tried.
+    fn walk(&self, remote: &mut Remote, mut here: Listing, flow: &mut Flow<'_>) -> Result<Listing> {
+        for part in &self.parents {
+            flow.check()?;
+            let part = self.remote_part(&here, leaf(part)?);
+            if !find(&here, &part).is_some_and(|e| e.directory) {
+                return Err(REMOTE);
+            }
+            here = remote.browse(&part)?;
+        }
+        Ok(here)
+    }
+
+    // A download reads the exact name of the server.
+    fn remote_part(&self, here: &Listing, name: &str) -> String {
+        if self.upload {
+            server_name(here, name)
+        } else {
+            name.to_owned()
+        }
+    }
+
     fn folder(&self, local: &Path, remote: &mut Remote, here: Listing) -> Result<Outcome> {
         let name = leaf(&self.name)?;
         let nested = if self.upload {
             let children = super::local(&directory(local, name)?)?;
-            match find(&here, name) {
+            let name = server_name(&here, name);
+            match find(&here, &name) {
                 Some(item) if !item.directory => return Err(EXISTS),
                 Some(_) => (),
                 None => {
-                    let create = Edit::Create { name: name.into() };
+                    let create = Edit::Create { name };
                     match remote {
                         Remote::Ftp(client) => edit_remote(client, create)?,
                         Remote::Sftp(client) => client.edit(create)?,
@@ -268,15 +330,17 @@ impl Job {
     ) -> Result<Outcome> {
         flow.check()?;
         let here = match here {
-            Some(mut here) => {
-                for part in &self.parents {
-                    flow.check()?;
-                    if !find(&here, leaf(part)?).is_some_and(|e| e.directory) {
-                        return Err(REMOTE);
+            Some(here) => self.walk(remote, here, flow)?,
+            None if self.upload && !self.parents.iter().all(|part| part.is_ascii()) => {
+                let usual: Vec<_> = self.parents.iter().map(|part| composed(part)).collect();
+                match remote.enter(root, &usual) {
+                    // The server may hold a folder under the other spelling: look for it in the listings.
+                    Err(REMOTE) => {
+                        let here = remote.browse(root)?;
+                        self.walk(remote, here, flow)?
                     }
-                    here = remote.browse(part)?;
+                    result => result?,
                 }
-                here
             }
             None => remote.enter(root, &self.parents)?,
         };
@@ -287,11 +351,8 @@ impl Job {
 
         let name = leaf(&self.name)?;
         let target = leaf(self.save_as.as_deref().unwrap_or(name))?;
-        let (local_name, remote_name) = if self.upload {
-            (name, target)
-        } else {
-            (target, name)
-        };
+        let remote_name = &self.remote_part(&here, if self.upload { target } else { name });
+        let local_name = if self.upload { name } else { target };
         let local_file = local.join(local_name);
         let metadata = match local_file.symlink_metadata() {
             Ok(meta) if meta.is_file() => Some(meta),

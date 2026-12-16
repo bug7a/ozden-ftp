@@ -1,6 +1,6 @@
 // Bismillah
 //
-// Ozden FTP v0.3.2 — Desktop window and IPC commands.
+// Ozden FTP v0.3.4 — Desktop window and IPC commands.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/
@@ -23,7 +23,7 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-use tauri::{ipc::Channel, Manager, State};
+use tauri::{ipc::Channel, Manager, RunEvent, State};
 
 struct Session {
     local: PathBuf,
@@ -287,6 +287,11 @@ fn main() {
             cancel_transfer,
             third_party_notices
         ])
-        .run(tauri::generate_context!())
-        .expect("Could not start Ozden FTP");
+        .build(tauri::generate_context!())
+        .expect("Could not start Ozden FTP")
+        .run(|app, event| {
+            if matches!(event, RunEvent::Exit) {
+                app.state::<Arc<Stop>>().discard();
+            }
+        });
 }

@@ -1,6 +1,6 @@
 // Bismillah
 //
-// sftp.rs — Ozden FTP v0.3.1
+// sftp.rs — Ozden FTP v0.3.4
 // SSH host verification, file operations and streaming transfers.
 //
 // Started Date: December 2026
@@ -16,7 +16,14 @@ mod replace;
 use super::*;
 use crate::sites::{Store, Target};
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine};
-use ssh2::{ErrorCode, FileStat, HashType, OpenFlags, OpenType, RenameFlags, Session, Sftp};
+use ssh2::{
+    ErrorCode, FileStat, HashType, KeyboardInteractivePrompt, OpenFlags, OpenType, Prompt,
+    RenameFlags, Session, Sftp,
+};
+
+const STOPPED: &str = "The server stopped writing the file. Check its free space and quota.";
+// LIBSSH2_ERROR_SFTP_PROTOCOL: the server answered the request with an error status.
+const ANSWERED: ErrorCode = ErrorCode::Session(-31);
 
 pub struct Ssh {
     channel: Sftp,
@@ -29,6 +36,35 @@ fn error(err: ssh2::Error) -> &'static str {
         ErrorCode::SFTP(6 | 7) | ErrorCode::Session(_) => NETWORK,
         _ => REMOTE,
     }
+}
+
+// A server without the "password" method asks for it as a question (PAM, FreeBSD).
+struct Password<'a>(Option<&'a str>);
+
+impl KeyboardInteractivePrompt for Password<'_> {
+    // The first hidden question is the password. A second one (a code) is not known here, so it stays empty.
+    fn prompt(&mut self, _user: &str, _text: &str, questions: &[Prompt<'_>]) -> Vec<String> {
+        questions
+            .iter()
+            .map(|question| match question.echo {
+                true => String::new(),
+                false => self.0.take().unwrap_or_default().to_owned(),
+            })
+            .collect()
+    }
+}
+
+// One try with the method the server names: a second try would count as another wrong password there.
+fn sign_in(ssh: &Session, user: &str, password: &str) -> std::result::Result<(), ssh2::Error> {
+    let methods = ssh.auth_methods(user).unwrap_or_default().to_owned();
+    if ssh.authenticated() {
+        return Ok(());
+    }
+    let has = |name: &str| methods.split(',').any(|method| method == name);
+    if has("keyboard-interactive") && !has("password") {
+        return ssh.userauth_keyboard_interactive(user, &mut Password(Some(password)));
+    }
+    ssh.userauth_password(user, password)
 }
 
 impl Ssh {
@@ -53,7 +89,7 @@ impl Ssh {
         store.verify(target, &fingerprint, approval)?;
         let secret = store.password(id, target, password)?;
         if target.key.is_empty() {
-            ssh.userauth_password(&target.user, &secret)
+            sign_in(&ssh, &target.user, &secret)
                 .map_err(|_| "Login failed. Check the username and password.")?;
         } else {
             let phrase = (!secret.is_empty()).then_some(secret.as_str());
@@ -100,6 +136,16 @@ impl Ssh {
         }
         self.cwd = cwd;
         Ok(listing)
+    }
+
+    // A copy can end because the server refused the data (a full disk), not because it is gone: then the
+    // session goes on, and the person reads the real reason.
+    fn reason(&self, error: &'static str, refused: &'static str) -> &'static str {
+        let last = ssh2::Error::last_session_error(&self.session);
+        if error == NETWORK && last.is_some_and(|last| last.code() == ANSWERED) {
+            return refused;
+        }
+        error
     }
 
     fn destination(&self, path: &Path, replace: bool) -> Result<()> {
@@ -164,7 +210,9 @@ impl Ssh {
                 stat.mtime.map(|time| time.to_string()),
             )?;
             let mut data = self.channel.open(&remote).map_err(error)?;
-            let partial = partial.receive(&mut data, flow)?;
+            let partial = partial
+                .receive(&mut data, flow)
+                .map_err(|err| self.reason(err, REMOTE))?;
             data.close().map_err(error)?;
             let end = self.channel.lstat(&remote).map_err(error)?;
             if stat.size != end.size || stat.mtime != end.mtime {
@@ -196,7 +244,9 @@ impl Ssh {
             )
             .map_err(error)?;
         let send = || -> Result<u64> {
-            let sent = flow.copy(source, &mut data, 0, None)?;
+            let sent = flow
+                .copy(source, &mut data, 0, None)
+                .map_err(|err| self.reason(err, STOPPED))?;
             data.close().map_err(error)?;
             if sent != expected {
                 return Err("File size changed during transfer.");

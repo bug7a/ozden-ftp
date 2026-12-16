@@ -1,6 +1,6 @@
 // Bismillah
 //
-// checks.rs — Ozden FTP v0.3.1
+// checks.rs — Ozden FTP v0.3.4
 // Local checks and an opt-in loopback round trip.
 //
 // Started Date: December 2026
@@ -61,6 +61,44 @@ fn local_files() {
         .iter()
         .any(|entry| entry.name == "Index.html"));
     assert_eq!(rename("Index.html", "other.html"), Err(EXISTS));
+}
+
+#[test]
+fn device_names() {
+    for name in ["CON", "nul.js", "COM1", "com1.txt", "LPT9", "lpt².log"] {
+        assert!(device_name(name), "{name}");
+    }
+    for name in ["comp", "comp.js", "comb.png", "Come.html", "com", "com10"] {
+        assert!(!device_name(name), "{name}");
+    }
+}
+
+#[test]
+fn server_names() {
+    let listing = |names: &[&str]| Listing {
+        entries: names
+            .iter()
+            .map(|name| Entry {
+                name: name.to_string(),
+                directory: false,
+                size: 0,
+                modified: 0,
+                mode: None,
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let (one, two) = ("ürün.txt", "u\u{308}ru\u{308}n.txt");
+    for (here, name, expected) in [
+        (&[][..], two, one),
+        (&[one], two, one),
+        (&[two], two, two),
+        (&[two], one, two),
+        (&[two, one], two, one),
+        (&["index.html"], "Index.html", "Index.html"),
+    ] {
+        assert_eq!(batch::server_name(&listing(here), name), expected);
+    }
 }
 
 #[test]
@@ -164,9 +202,25 @@ fn round_trip() {
     let mut remote = crate::Remote::Ftp(Box::new(client));
     check_dates(&mut remote);
     exercise(&mut remote);
+    closed_port(&mut remote);
     if certificate.is_none() {
         links_and_quota(&mut remote);
     }
+}
+
+// The server answers in its folder "closed" with a data port nobody listens on.
+fn closed_port(remote: &mut Remote) {
+    let original = remote.browse("").unwrap().path;
+    let Remote::Ftp(client) = remote else {
+        unreachable!()
+    };
+    let name = "closed".to_owned();
+    edit_remote(client, Edit::Create { name }).unwrap();
+    assert_eq!(
+        remote.browse("closed").err(),
+        Some("Data connection failed. Check passive FTP support.")
+    );
+    assert_eq!(remote.browse(&original).unwrap().path, original);
 }
 
 // The plain server lists with LIST, so a link is an "l" line; its folder "full" runs out of space.
@@ -267,7 +321,54 @@ fn ssh_transfer() {
             directory: true,
         })
         .unwrap();
-    exercise(&mut crate::Remote::Sftp(server));
+    let mut remote = crate::Remote::Sftp(server);
+    exercise(&mut remote);
+    refused_copies(&mut remote, || {
+        Remote::Sftp(Ssh::open(&store, &target, None, "test-phrase".into(), None).unwrap())
+    });
+    // This account has no "password" method: the server asks for the password as a question.
+    let asked = Target {
+        user: "asks".into(),
+        key: String::new(),
+        ..target.clone()
+    };
+    let open = |password: &str| Ssh::open(&store, &asked, None, password.into(), None);
+    open("loopback").unwrap().browse("").unwrap();
+    assert_eq!(
+        open("wrong").err().unwrap(),
+        "Login failed. Check the username and password."
+    );
+}
+
+// The server refuses the data in its folder "full" and drops the connection in "cut".
+fn refused_copies(remote: &mut Remote, login: impl Fn() -> Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    for folder in ["full", "cut"] {
+        fs::create_dir(local.join(folder)).unwrap();
+        fs::write(local.join(folder).join("big.bin"), vec![1u8; 600_001]).unwrap();
+    }
+    let copy = |folder: &str, name: &str, upload: bool| {
+        let mut job = task(name, upload);
+        job.parents = vec![folder.into()];
+        job
+    };
+    assert_eq!(
+        run(remote, local, &copy("full", "big.bin", true)).err(),
+        Some("The server stopped writing the file. Check its free space and quota.")
+    );
+    assert_eq!(
+        run(remote, local, &copy("full", "source.bin", false)).err(),
+        Some(REMOTE)
+    );
+    assert_eq!(remote.browse("full").unwrap().entries.len(), 1);
+    for (name, upload) in [("big.bin", true), ("source.bin", false)] {
+        let mut remote = login();
+        assert_eq!(
+            run(&mut remote, local, &copy("cut", name, upload)).err(),
+            Some(NETWORK)
+        );
+    }
 }
 
 use crate::Remote;
@@ -592,6 +693,52 @@ fn exercise(remote: &mut Remote) {
     file.parents = vec!["..".into()];
     assert!(run(remote, &download, &file).is_err());
     assert_eq!(remote.browse("").unwrap().path, original);
+    composed_names(remote);
+}
+
+// A Mac writes "ü" as two letters. The server gets one, and a name it has already keeps its own spelling.
+fn composed_names(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    let names = |remote: &mut Remote, folder: &str| -> Vec<String> {
+        let list = remote.browse(folder).unwrap();
+        remote.browse(&original).unwrap();
+        list.entries.into_iter().map(|entry| entry.name).collect()
+    };
+    let (folder, file) = ("Go\u{308}rsel", "u\u{308}ru\u{308}n.txt");
+    let mut make = task(folder, true);
+    make.directory = true;
+    let mut copy = task(file, true);
+    copy.parents = vec![folder.into()];
+    fs::create_dir(local.join(folder)).unwrap();
+    fs::write(local.join(folder).join(file), b"new").unwrap();
+    run(remote, local, &make).unwrap();
+    run(remote, local, &make).unwrap();
+    assert!(matches!(
+        run(remote, local, &copy),
+        Ok(Outcome::Done { .. })
+    ));
+    assert!(matches!(
+        run(remote, local, &copy),
+        Ok(Outcome::Conflict { .. })
+    ));
+    assert_eq!(names(remote, "Görsel"), ["ürün.txt"]);
+
+    let (here, there) = ("Ölçü", "O\u{308}lc\u{327}u\u{308}");
+    let create = Edit::Create { name: there.into() };
+    match remote {
+        Remote::Ftp(client) => edit_remote(client, create).unwrap(),
+        Remote::Sftp(client) => client.edit(create).unwrap(),
+    }
+    fs::create_dir(local.join(here)).unwrap();
+    fs::write(local.join(here).join(file), b"new").unwrap();
+    copy.parents = vec![here.into()];
+    make.name = here.into();
+    run(remote, local, &make).unwrap();
+    run(remote, local, &copy).unwrap();
+    assert_eq!(names(remote, there), ["ürün.txt"]);
+    assert!(!names(remote, "").iter().any(|name| name == here));
 }
 
 #[cfg(unix)]
@@ -670,4 +817,37 @@ fn interrupted_download() {
             assert_eq!(fs::read(&path).unwrap(), bytes);
         }
     }
+}
+
+// The app closes: a process that ends runs no destructor, so the unfinished file is deleted by its path.
+#[test]
+fn closed_app() {
+    let root = tempfile::tempdir().unwrap();
+    let job = task("test", false);
+    let path = root.path().join("test");
+    let stop = Stop::default();
+    let mut flow = Flow {
+        job: &job,
+        stop: &stop,
+        progress: &mut |_, _| {},
+        saved: &mut None,
+        server: "loopback",
+    };
+    let bytes = vec![57u8; 400_000];
+    let date = || Some("date".into());
+    let files = || fs::read_dir(root.path()).unwrap().count();
+    for received in [200_000, 400_000] {
+        let _ = flow.saved.take();
+        let partial =
+            Partial::open(&mut flow, &path, "/source".into(), Some(400_000), date()).unwrap();
+        let result = partial.receive(&bytes[..received], &mut flow);
+        assert_eq!(files(), 1);
+        match result {
+            Ok(partial) => assert_eq!(partial.finish(false, &flow), Ok(400_000)),
+            Err(error) => assert_eq!(error, NETWORK),
+        }
+        stop.discard();
+        assert_eq!(files(), usize::from(received == 400_000));
+    }
+    assert_eq!(fs::read(&path).unwrap(), bytes);
 }

@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden FTP v0.3.1 — Isolated FTP/FTPS integration check.
+# Ozden FTP v0.3.4 — Isolated FTP/FTPS integration check.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/
@@ -11,6 +11,7 @@
 
 import os
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
 import time
@@ -26,7 +27,7 @@ from OpenSSL._util import lib as openssl
 
 def check(secure, window=False):
     with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
+        root = Path(directory).resolve()
         (root / "data").mkdir()
         env = dict(os.environ)
         env.pop("OZDEN_TEST_CERT", None)
@@ -41,7 +42,27 @@ def check(secure, window=False):
             # A link in the folder must not stop an upload with another name.
             (root / "data" / "www").symlink_to(root / "data" / "timeline.txt")
 
+        # A port that is taken but never listens: a firewall in front of the data ports.
+        closed = socket.socket()
+        closed.bind(("127.0.0.1", 0))
+
+        # The disk of a Mac opens a name in any spelling. On a Linux server a name is its bytes.
+        class ExactFiles(AbstractedFS):
+            def validpath(self, path):
+                path = Path(path)
+                return super().validpath(str(path)) and not any(
+                    os.path.lexists(part) and part.name not in os.listdir(part.parent)
+                    for part in (path, *path.parents) if root / "data" in part.parents)
+
         class Handler(TLS_FTPHandler if secure else FTPHandler):
+            abstracted_fs = ExactFiles
+
+            def ftp_PASV(self, line):
+                if self.fs.cwd != "/closed":
+                    return super().ftp_PASV(line)
+                port = closed.getsockname()[1]
+                self.respond(f"227 Entering passive mode (127,0,0,1,{port // 256},{port % 256}).")
+
             def ftp_MDTM(self, path):
                 if Path(path).name == "unknown.txt":
                     self.respond("502 No file timestamp.")
@@ -64,7 +85,7 @@ def check(secure, window=False):
 
         if secure:
             # MLSD names the permission bits, as ProFTPD and Pure-FTPd do ("0644", not Python's "0o644").
-            class Files(AbstractedFS):
+            class Files(ExactFiles):
                 def format_mlsx(self, *args, **kwargs):
                     for line in super().format_mlsx(*args, **kwargs):
                         yield line.replace(b"unix.mode=0o", b"unix.mode=0")
@@ -142,6 +163,7 @@ def check(secure, window=False):
                 print("Desktop file, folder, empty folder and external path checks passed")
         finally:
             server.close_all()
+            closed.close()
 
 
 if __name__ == "__main__":

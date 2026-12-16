@@ -1,6 +1,6 @@
 // Bismillah
 //
-// files.rs — Ozden FTP v0.3.1
+// files.rs — Ozden FTP v0.3.4
 // One passive session and local file operations for the two panes.
 //
 // Started Date: December 2026
@@ -32,7 +32,11 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 pub use suppaftp::RustlsFtpStream as Client;
-use suppaftp::{list, types::FileType, FtpError, Mode, RustlsConnector};
+use suppaftp::{
+    list,
+    types::{FileType, Response},
+    FtpError, Mode, RustlsConnector, Status,
+};
 use tempfile::NamedTempFile;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
@@ -90,6 +94,26 @@ fn valid(value: &str) -> bool {
     !value.chars().any(char::is_control)
 }
 
+// The names Windows keeps for its devices: CON, COM1, LPT9... with any ending ("com1.txt"). COM and LPT need
+// their number: "comp" and "comb.png" are ordinary names.
+#[cfg(any(windows, test))]
+fn device_name(value: &str) -> bool {
+    let base = value
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase();
+    let port = base
+        .strip_prefix("COM")
+        .or_else(|| base.strip_prefix("LPT"));
+    matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || port.is_some_and(|number| {
+            let mut digits = number.chars();
+            matches!(digits.next(), Some('1'..='9' | '¹' | '²' | '³')) && digits.next().is_none()
+        })
+}
+
 // Only a single leaf can cross from a server listing into a local operation.
 fn leaf(value: &str) -> Result<&str> {
     if !valid(value)
@@ -101,19 +125,8 @@ fn leaf(value: &str) -> Result<&str> {
         return Err(INVALID);
     }
     #[cfg(windows)]
-    {
-        let base = value
-            .split('.')
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_ascii_uppercase();
-        if value.ends_with([' ', '.'])
-            || matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (base.starts_with("COM") || base.starts_with("LPT")) && base.len() == 4
-        {
-            return Err(INVALID);
-        }
+    if value.ends_with([' ', '.']) || device_name(value) {
+        return Err(INVALID);
     }
     Ok(value)
 }
@@ -223,8 +236,15 @@ impl Login {
             client.set_mode(Mode::ExtendedPassive);
         }
         // The data socket always goes to the host that accepted the login.
+        // WHY the 425 of a server: the login works, only this port is closed (a firewall in front of the passive
+        // ports). A plain connection error would say that the whole connection is lost.
         Ok(client.passive_stream_builder(move |address| {
-            socket(SocketAddr::new(peer.ip(), address.port())).map_err(FtpError::ConnectionError)
+            socket(SocketAddr::new(peer.ip(), address.port())).map_err(|_| {
+                FtpError::UnexpectedResponse(Response::new(
+                    Status::CannotOpenDataConnection,
+                    Vec::new(),
+                ))
+            })
         }))
     }
 }

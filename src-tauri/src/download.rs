@@ -1,6 +1,6 @@
 // Bismillah
 //
-// download.rs — Ozden FTP v0.3.1
+// download.rs — Ozden FTP v0.3.4
 // Validate an interrupted download before asking for the remaining bytes.
 //
 // Started Date: December 2026
@@ -62,6 +62,7 @@ impl Partial {
             }
         }
         let file = new_file(path.parent().ok_or(LOCAL)?).map_err(|_| LOCAL)?;
+        flow.stop.watch(file.path());
         Ok(Self {
             identity,
             file,

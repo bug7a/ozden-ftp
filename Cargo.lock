@@ -2635,6 +2635,7 @@ name = "ozden-ftp"
 version = "0.3.3"
 dependencies = [
  "base64 0.22.1",
+ "icu_normalizer",
  "jiff",
  "keyring",
  "rustls",

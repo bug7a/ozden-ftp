@@ -1,6 +1,6 @@
 # Bismillah
 #
-# Ozden FTP v0.3.1 — Loopback SFTP check with ephemeral host and user keys.
+# Ozden FTP v0.3.4 — Loopback SFTP check with ephemeral host and user keys.
 #
 # Started Date: December 2026
 # Webpage: https://bug7a.github.io/
@@ -20,9 +20,23 @@ async def check():
     host = asyncssh.generate_private_key("ssh-ed25519")
     user = asyncssh.generate_private_key("ssh-ed25519")
 
+    # The account "asks" has no password method, only questions (a server with PAM, FreeBSD).
     class TestServer(asyncssh.SSHServer):
-        def password_auth_supported(self):
+        def begin_auth(self, username):
+            self.asks = username == "asks"
             return True
+
+        def password_auth_supported(self):
+            return not self.asks
+
+        def kbdint_auth_supported(self):
+            return self.asks
+
+        def get_kbdint_challenge(self, username, lang, submethods):
+            return "", "", "", [("Password: ", False)]
+
+        def validate_kbdint_response(self, username, responses):
+            return list(responses) == ["loopback"]
 
         def validate_password(self, username, password):
             return username == "test" and password == "loopback"
@@ -39,9 +53,27 @@ async def check():
                 raise asyncssh.SFTPOpUnsupported("No replacement")
             return super().posix_rename(oldpath, newpath)
 
+        # In the middle of a file: no space in the folder "full", the connection lost in "cut".
+        def stop(self, file_obj, offset):
+            folder = Path(os.fsdecode(file_obj.name)).parent.name
+            if offset > 65536 and folder == "full":
+                raise asyncssh.SFTPFailure("Refused")
+            if offset > 65536 and folder == "cut":
+                self.connection.abort()
+
+        def write(self, file_obj, offset, data):
+            self.stop(file_obj, offset)
+            return super().write(file_obj, offset, data)
+
+        def read(self, file_obj, offset, size):
+            self.stop(file_obj, offset)
+            return super().read(file_obj, offset, size)
+
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        (root / "server").mkdir()
+        for folder in ("full", "cut"):
+            (root / "server" / folder).mkdir(parents=True)
+            (root / "server" / folder / "source.bin").write_bytes(bytes(600_001))
         key = root / "test-key"
         key.write_bytes(user.export_private_key("openssh", passphrase="test-phrase"))
         key.chmod(0o600)
