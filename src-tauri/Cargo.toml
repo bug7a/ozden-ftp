@@ -23,7 +23,9 @@ jiff = { version = "1", default-features = false, features = ["std"] }
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
 
-ssh2 = { version = "0.9", features = ["vendored-openssl"] }
+# WHY openssl-on-win32: without it libssh2 uses the crypto of Windows, which has no curve25519, ECDH or Ed25519. New
+# OpenSSH servers (10) offer nothing else, and only an old RSA key in a PEM file can sign in.
+ssh2 = { version = "0.9", features = ["vendored-openssl", "openssl-on-win32"] }
 base64 = "0.22"
 serde_json = "1"
 sha2 = "0.10"

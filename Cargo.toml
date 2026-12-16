@@ -1,6 +1,13 @@
 [workspace]
 members = ["src-tauri"]
+exclude = ["vendor"]
 resolver = "2"
+
+# WHY a copy of ssh2 0.9.7: on Windows it panics at a file name that is not UTF-8 (an old Latin-5 name on a server),
+# and the app closes (panic = "abort" below). Two functions are changed: src/util.rs and src/session.rs say how.
+# When a newer ssh2 reads such a name, remove this patch and vendor/ssh2.
+[patch.crates-io]
+ssh2 = { path = "vendor/ssh2" }
 
 [profile.dev]
 debug = 0
