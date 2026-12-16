@@ -83,9 +83,12 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
-## İkinci hata taraması ve 5 düzeltme · 2026-12-16
+## 0.3.5 sürümü · 2026-12-16
 
-Henüz yayımlanmadı: 0.3.5'te çıkacak.
+- Aşağıdaki 5 düzeltme (`v0.3.5`, `340f028`). Boyutlar 0.3.4 ile neredeyse aynı. Site yenilendi (gh-pages `db0da10`): "Tanıdığınız sunucular" yazısı değişen anahtarın artık sorulduğunu söyler, demo onayı sorunun bütün metniyle karşılaştırır.
+- Denendi: iki dmg'nin sürümü ve kimliği, Apple Silicon olanın penceresi (boş bir ev klasörüyle); winpc'de Windows 11: 0.3.4'ün üstüne sessiz kuruldu (tek kayıt, 0.3.5), pencere açıldı, sonra kaldırıldı; `try-deb.yml`: Ubuntu 22.04 ve 24.04; yayındaki dokuz dosyanın bağlantısı. Denenmedi: Intel dmg'sini açmak, `.msi`, `.rpm`, AppImage.
+
+## İkinci hata taraması ve 5 düzeltme · 2026-12-16
 
 - SFTP: 0.3.4'e geçen Windows kullanıcıları, 0.3.3'te güvendikleri sunucuya giremiyordu ("Sunucu anahtarı değişti"). WinCNG yalnızca RSA anahtarı istiyordu, OpenSSL önce Ed25519 istiyor: aynı sunucunun parmak izi başka. `sites.json` artık anahtarın türünü de tutar (`kinds`) ve önce o tür istenir (OpenSSH gibi); türü yazılmamış eski kayıtta güvenilen anahtar RSA ve ECDSA arasında aranır. Anahtar gerçekten değiştiyse iki parmak izi gösterilir, kullanıcı onaylayınca yenisi kaydedilir; önceden çıkış yolu yoktu. Onay, sorunun bütün metnidir: yeni sunucuya verilen evet, bilinen bir anahtarın yerine geçmez.
 - SFTP: izin değiştirmeyi reddeden sunucuda (S3 üzerinde AWS Transfer gibi) hiçbir dosyanın üzerine yazılamıyordu. İzinler zaten aynıysa komut gönderilmez.
