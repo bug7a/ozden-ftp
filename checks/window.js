@@ -46,6 +46,11 @@ SPDX-License-Identifier: Apache-2.0
         viewer.close();
         expect(Dialog.getTop() === about, "return to About");
         about.close();
+        // Reload is the only item of the web view's own menu: it must not open, but a field keeps its Paste.
+        const opensMenu = object => object.elem.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        expect(!opensMenu(app.remote.panel) && !opensMenu(app.status), "no reload menu");
+        expect(app.host.elem.querySelector("input").dispatchEvent(
+            new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), "menu of a field");
         const name = "örnek.bin";
         expect(app.local.table.select(name), "local listing");
         app.host.setValue("127.0.0.1");
@@ -160,6 +165,23 @@ SPDX-License-Identifier: Apache-2.0
                 expect(!states.includes("Canceled") || message.includes(tx("Canceled")), "cancel retained");
                 expect(app.connected !== lost, "connection state");
             }
+            // A changed server key: only a yes to the question sends it back, a no says that the connection is blocked.
+            app.connected = false;
+            const question = "CHANGED SHA256:old SHA256:new";
+            const approvals = [];
+            execute = async request => {
+                if (request.kind !== "connect") return [];
+                approvals.push(request.approval);
+                if (request.approval !== question) throw question;
+                return { path: "/", skipped: 0, entries: [] };
+            };
+            app.protocol.setValue("sftp");
+            app.host.setValue("127.0.0.1");
+            app.username.setValue("test");
+            await accept(toggleConnection(), "Cancel");
+            expect(app.status.elem.textContent === tx("The server key changed. Connection blocked.") && !app.connected, "blocked key");
+            await accept(toggleConnection(), "Trust the new key");
+            expect(app.connected && approvals.length === 3 && approvals[2] === question, "new key");
             // The second download loses the connection: the first file is there, so the local pane reads it.
             app.connected = true;
             transfers.rows = [];
