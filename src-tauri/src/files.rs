@@ -80,6 +80,9 @@ pub struct Listing {
     // Symbolic links are not shown, but their names are known: a new file never takes one.
     #[serde(skip)]
     links: Vec<String>,
+    // The lines nobody could read: one of them can be any name.
+    #[serde(skip)]
+    unread: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -302,14 +305,19 @@ pub fn local_path(listing: &Listing) -> PathBuf {
     PathBuf::from(&listing.path)
 }
 
+// A fact of an MLSD line: "type=file;size=12;unix.mode=0644; name".
+fn fact<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+    let (facts, _) = line.split_once("; ")?;
+    facts.split(';').find_map(|fact| {
+        let (key, value) = fact.split_once('=')?;
+        key.eq_ignore_ascii_case(name).then_some(value)
+    })
+}
+
 // The permission bits of a listing line: the unix.mode fact of MLSD, the "-rw-r--r--" of LIST.
 fn line_mode(line: &str, machine: bool) -> Option<u32> {
     if machine {
-        let (facts, _) = line.split_once("; ")?;
-        let value = facts.split(';').find_map(|fact| {
-            let (key, value) = fact.split_once('=')?;
-            key.eq_ignore_ascii_case("unix.mode").then_some(value)
-        })?;
+        let value = fact(line, "unix.mode")?;
         return u32::from_str_radix(value, 8).ok().map(|mode| mode & 0o7777);
     }
     let bits = line.strip_prefix('-')?.get(..9)?.as_bytes();
@@ -350,15 +358,25 @@ fn read_lines(path: String, lines: Vec<String>, machine: bool) -> Listing {
         {
             continue;
         }
+        // The folder itself and the one above it: a server may name them with their whole path.
+        let kind = fact(&line, "type").unwrap_or_default().to_lowercase();
+        if machine && matches!(kind.as_str(), "cdir" | "pdir") {
+            continue;
+        }
         let parsed = if machine {
             list::ListParser::parse_mlsd(&line)
         } else {
-            line.parse::<list::File>()
+            // WHY not line.parse(): it ends with the MLSD parser, which takes any line as the name of a file.
+            list::ListParser::parse_posix(&line).or_else(|_| list::ListParser::parse_dos(&line))
         };
         let Ok(file) = parsed else {
             match mlsd_link(&line).filter(|_| machine) {
                 Some(name) if leaf(name).is_ok() => listing.links.push(name.to_owned()),
-                _ => listing.skipped += 1,
+                Some(_) => listing.skipped += 1,
+                None => {
+                    listing.skipped += 1;
+                    listing.unread.push(line);
+                }
             }
             continue;
         };
@@ -384,14 +402,50 @@ fn read_lines(path: String, lines: Vec<String>, machine: bool) -> Listing {
     listing
 }
 
+// WHY: some FTPS servers close a data connection without the goodbye of TLS (close_notify). rustls calls that an
+// error, because the data can also be cut there. It is an end here, and `cut` says it has to be proved: by the
+// "226 complete" of the server on the other connection, and for a file by its size.
+struct Data<R> {
+    source: R,
+    cut: bool,
+}
+
+impl<R: Read> Read for Data<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        match self.source.read(buffer) {
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
+                self.cut = true;
+                Ok(0)
+            }
+            other => other,
+        }
+    }
+}
+
+fn lines(client: &mut Client, command: &str) -> std::result::Result<Vec<String>, FtpError> {
+    let started = [Status::AboutToSend, Status::AlreadyOpen];
+    let (_, source) = client.custom_data_command(command, &started)?;
+    let mut data = Data { source, cut: false };
+    let mut bytes = vec![];
+    let read = data.read_to_end(&mut bytes);
+    data.source.finish()?;
+    read.map_err(FtpError::ConnectionError)?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(text
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 pub(crate) fn entries(client: &mut Client) -> Result<Listing> {
     let path = client.pwd().map_err(server_error)?;
-    let (lines, machine) = match client.mlsd(None) {
+    let (lines, machine) = match lines(client, "MLSD") {
         Ok(lines) => (lines, true),
         Err(FtpError::UnexpectedResponse(response))
             if matches!(response.status.code(), 500..=504 | 550) =>
         {
-            (client.list(None).map_err(server_error)?, false)
+            (lines(client, "LIST").map_err(server_error)?, false)
         }
         Err(error) => return Err(server_error(error)),
     };
@@ -484,7 +538,8 @@ fn check_target(
     if listing.links.iter().any(|link| link == name) {
         return Err(EXISTS);
     }
-    if listing.skipped > 0 {
+    // A name that was read but is not supported can never be this one. A line that could not be read can be.
+    if listing.unread.iter().any(|line| line.contains(name)) {
         return Err("Cannot verify the destination. The listing is incomplete.");
     }
     if client.size(name).is_ok() && !replace {
@@ -586,17 +641,22 @@ fn transfer(
     let stamp = client.mdtm(name).ok().map(|date| date.to_string());
     let source = format!("{}/{}", client.pwd().map_err(server_error)?, name);
     let partial = Partial::open(flow, path, source, size, stamp.clone())?;
-    let mut data = client.retr_as_stream(name).map_err(server_error)?;
+    let source = client.retr_as_stream(name).map_err(server_error)?;
+    let mut data = Data { source, cut: false };
     let received = partial.receive(&mut data, flow);
+    let cut = data.cut;
     // Closing the data socket also stops an early download. Consume exactly
     // its completion reply. A separate ABOR after EOF leaves an extra reply.
-    match data.finish() {
+    match data.source.finish() {
         Ok(()) => (),
         Err(FtpError::UnexpectedResponse(reply))
             if received.is_err() && reply.status.code() == 426 => {}
         Err(err) => return Err(server_error(err)),
     }
     let partial = received?;
+    if cut && size != Some(partial.size()) {
+        return Err(NETWORK);
+    }
     if stamp.is_some() && client.mdtm(name).ok().map(|date| date.to_string()) != stamp {
         return Err(download::CHANGED);
     }

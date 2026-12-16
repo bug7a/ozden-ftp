@@ -20,7 +20,6 @@ const STORAGE: &str = "Cannot read or save the site list.";
 const VAULT: &str = "The system keyring is unavailable. Check access or enter a password.";
 const MISSING: &str = "Site not found.";
 const DUPLICATE: &str = "Choose a unique name.";
-const KEY_CHANGED: &str = "The server key changed. Connection blocked.";
 // WHY the old name: the passwords kept by the first release are found by it (the identifier of tauri.conf.json too).
 const SERVICE: &str = "io.github.bug7a.ozden-transfer";
 
@@ -81,6 +80,20 @@ pub struct Profile {
 struct Catalog {
     sites: Vec<Profile>,
     hosts: BTreeMap<String, String>,
+    // The type of each key in `hosts` ("ssh-ed25519"). An older list has none.
+    #[serde(default)]
+    kinds: BTreeMap<String, String>,
+}
+
+// A server key: the one the person trusted, or the one a server shows now.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct HostKey {
+    pub fingerprint: String,
+    pub kind: String,
+}
+
+fn identity(target: &Target) -> String {
+    format!("[{}]:{}", target.host.to_lowercase(), target.port)
 }
 
 #[derive(Deserialize)]
@@ -156,24 +169,44 @@ impl Store {
         Ok(())
     }
 
+    // The key trusted for this host and port. Its `kind` is empty when an older version saved it.
+    pub fn known(&self, target: &Target) -> Result<Option<HostKey>> {
+        let data = self.read()?;
+        let identity = identity(target);
+        Ok(data.hosts.get(&identity).map(|fingerprint| HostKey {
+            fingerprint: fingerprint.clone(),
+            kind: data.kinds.get(&identity).cloned().unwrap_or_default(),
+        }))
+    }
+
+    // The error is the question for the person, and only the very words of that question are its approval:
+    // a yes to a new server never replaces a key that is already trusted.
     pub fn verify(
         &self,
         target: &Target,
-        fingerprint: &str,
+        key: &HostKey,
         approval: Option<&str>,
     ) -> std::result::Result<(), String> {
+        let known = self.known(target)?;
+        if known.as_ref() == Some(key) {
+            return Ok(());
+        }
         let mut data = self.read()?;
-        let identity = format!("[{}]:{}", target.host.to_lowercase(), target.port);
-        if let Some(known) = data.hosts.get(&identity) {
-            if known == fingerprint {
+        let identity = identity(target);
+        data.kinds.insert(identity.clone(), key.kind.clone());
+        let question = match known {
+            Some(known) if known.fingerprint == key.fingerprint => {
+                // The key is trusted, only its type is new here. A login does not need this note.
+                let _ = self.write(&data);
                 return Ok(());
             }
-            return Err(KEY_CHANGED.into());
+            Some(known) => format!("CHANGED {} {}", known.fingerprint, key.fingerprint),
+            None => format!("VERIFY {}", key.fingerprint),
+        };
+        if approval != Some(question.as_str()) {
+            return Err(question);
         }
-        if approval != Some(fingerprint) {
-            return Err(format!("VERIFY {fingerprint}"));
-        }
-        data.hosts.insert(identity, fingerprint.to_owned());
+        data.hosts.insert(identity, key.fingerprint.clone());
         Ok(self.write(&data)?)
     }
 
@@ -340,9 +373,30 @@ mod tests {
         assert!(!fs::read_to_string(&store.path)
             .unwrap()
             .contains("not-stored"));
-        assert!(store.verify(&target, "a", None).is_err());
-        store.verify(&target, "a", Some("a")).unwrap();
-        assert!(store.verify(&target, "b", Some("b")).is_err());
+        let verify = |fingerprint: &str, kind: &str, approval: Option<&str>| {
+            let key = HostKey {
+                fingerprint: fingerprint.into(),
+                kind: kind.into(),
+            };
+            store.verify(&target, &key, approval)
+        };
+        assert_eq!(verify("a", "rsa", None), Err("VERIFY a".into()));
+        verify("a", "rsa", Some("VERIFY a")).unwrap();
+        verify("a", "rsa", None).unwrap();
+        let changed = Err("CHANGED a b".to_string());
+        assert_eq!(verify("b", "rsa", None), changed);
+        assert_eq!(verify("b", "rsa", Some("VERIFY b")), changed);
+        verify("b", "ed25519", Some("CHANGED a b")).unwrap();
+        assert!(store.known(&target).unwrap().unwrap().kind == "ed25519");
+        assert_eq!(verify("a", "rsa", None), Err("CHANGED b a".into()));
+        // The list of an older version has no types: the key is still trusted, and its type is noted.
+        let text = fs::read_to_string(&store.path).unwrap();
+        let mut list: serde_json::Value = serde_json::from_str(&text).unwrap();
+        list.as_object_mut().unwrap().remove("kinds");
+        fs::write(&store.path, list.to_string()).unwrap();
+        assert!(store.known(&target).unwrap().unwrap().kind.is_empty());
+        verify("b", "ed25519", None).unwrap();
+        assert!(store.known(&target).unwrap().unwrap().kind == "ed25519");
         assert!(store.change(Action::Delete { id }).unwrap().is_empty());
     }
 }

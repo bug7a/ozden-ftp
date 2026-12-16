@@ -132,6 +132,10 @@ impl Partial {
         Ok(self)
     }
 
+    pub(super) fn size(&self) -> u64 {
+        self.position
+    }
+
     pub(super) fn finish(self, replace: bool, flow: &Flow<'_>) -> Result<u64> {
         flow.check()?;
         finish_download(

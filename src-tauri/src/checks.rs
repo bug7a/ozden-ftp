@@ -144,6 +144,8 @@ fn listing_lines() {
             "type=file;size=12;modify=20261213172100;UNIX.mode=0755; tool.sh",
             "type=OS.unix=slink:/home/site/public_html;modify=20261213172100; www",
             "type=file;size=3;modify=20261213172100; plain.txt",
+            "type=cdir;modify=20261213172100; /home/site",
+            "Type=pdir;modify=20261213172100; /home",
         ]),
         true,
     );
@@ -153,6 +155,16 @@ fn listing_lines() {
         (machine.skipped, machine.links.as_slice()),
         (0, &["www".to_string()][..])
     );
+    // Both are left out, but only the second one can hide a name.
+    let unclear = read_lines(
+        "/".into(),
+        lines(&[
+            "type=file;size=3;modify=20261213172100; backup 12:30.zip",
+            "type=OS.unix=socket;modify=20261213172100; lost.txt",
+        ]),
+        true,
+    );
+    assert_eq!((unclear.skipped, unclear.unread.len()), (2, 1));
 }
 
 #[test]
@@ -203,6 +215,8 @@ fn round_trip() {
     check_dates(&mut remote);
     exercise(&mut remote);
     closed_port(&mut remote);
+    unclear_names(&mut remote);
+    abrupt_end(&mut remote, certificate.is_some());
     if certificate.is_none() {
         links_and_quota(&mut remote);
     }
@@ -220,6 +234,62 @@ fn closed_port(remote: &mut Remote) {
         remote.browse("closed").err(),
         Some("Data connection failed. Check passive FTP support.")
     );
+    assert_eq!(remote.browse(&original).unwrap().path, original);
+}
+
+// The folder "mixed" shows a name that is not UTF-8 and a line nobody can read, "lost.txt".
+fn unclear_names(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    let listing = remote.browse("mixed").unwrap();
+    assert_eq!((listing.entries.len(), listing.skipped), (0, 2));
+    for name in ["new.txt", "lost.txt"] {
+        fs::write(local.join(name), b"new").unwrap();
+    }
+    run(remote, local, &task("new.txt", true)).unwrap();
+    assert!(matches!(
+        run(remote, local, &task("new.txt", true)),
+        Ok(Outcome::Conflict { .. })
+    ));
+    const UNCLEAR: &str = "Cannot verify the destination. The listing is incomplete.";
+    assert_eq!(
+        run(remote, local, &task("lost.txt", true)).err(),
+        Some(UNCLEAR)
+    );
+    let Remote::Ftp(client) = remote else {
+        unreachable!()
+    };
+    let mut rename = |to: &str| {
+        let name = "new.txt".to_owned();
+        edit_remote(
+            client,
+            Edit::Rename {
+                name,
+                to: to.into(),
+            },
+        )
+    };
+    assert_eq!(rename("lost.txt"), Err(UNCLEAR));
+    rename("other.txt").unwrap();
+    assert_eq!(remote.browse("").unwrap().entries[0].name, "other.txt");
+    remote.browse(&original).unwrap();
+}
+
+// Over TLS the data connections of the folder "abrupt" end without close_notify. A file is whole when its size
+// says so; "nosize.bin" has none, so nobody can tell.
+fn abrupt_end(remote: &mut Remote, secure: bool) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    assert_eq!(remote.browse("abrupt").unwrap().entries.len(), 2);
+    run(remote, local, &task("source.bin", false)).unwrap();
+    assert_eq!(fs::read(local.join("source.bin")).unwrap().len(), 262_144);
+    let unsure = run(remote, local, &task("nosize.bin", false));
+    assert_eq!(unsure.err(), secure.then_some(NETWORK));
+    assert_eq!(local.join("nosize.bin").exists(), !secure);
+    fs::write(local.join("up.bin"), b"up").unwrap();
+    run(remote, local, &task("up.bin", true)).unwrap();
     assert_eq!(remote.browse(&original).unwrap().path, original);
 }
 
@@ -267,8 +337,9 @@ fn ssh_transfer() {
     };
     let hash = std::env::var("OZDEN_TEST_HASH").unwrap();
     let first = Ssh::open(&store, &target, None, "loopback".into(), None);
-    assert_eq!(first.err().unwrap(), format!("VERIFY {hash}"));
-    let server = Ssh::open(&store, &target, None, "loopback".into(), Some(&hash)).unwrap();
+    let question = format!("VERIFY {hash}");
+    assert_eq!(first.err().unwrap(), question);
+    let server = Ssh::open(&store, &target, None, "loopback".into(), Some(&question)).unwrap();
     let mut server = crate::Remote::Sftp(server);
     if let crate::Remote::Sftp(s) = &server {
         s.edit(Edit::Create {
@@ -338,6 +409,63 @@ fn ssh_transfer() {
         open("wrong").err().unwrap(),
         "Login failed. Check the username and password."
     );
+    fixed_modes(&mut remote);
+    target.key = String::new();
+    known_keys(&target, &hash);
+}
+
+// The folder "fixed" refuses every change of the permissions, as a server over an object store does.
+fn fixed_modes(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    remote.browse("/").unwrap();
+    let copy = |name: &str, policy: Policy| {
+        let mut job = task(name, true);
+        job.parents = vec!["fixed".into()];
+        job.policy = policy;
+        job
+    };
+    fs::create_dir(root.path().join("fixed")).unwrap();
+    for name in ["page.html", "private.txt"] {
+        fs::write(root.path().join("fixed").join(name), b"new").unwrap();
+    }
+    run(remote, root.path(), &copy("page.html", Policy::Replace)).unwrap();
+    assert_eq!(
+        run(remote, root.path(), &copy("private.txt", Policy::Replace)).err(),
+        Some(PERMISSIONS)
+    );
+}
+
+// The server has an RSA, an ECDSA and an Ed25519 key, and shows the last one unless another type is asked for.
+fn known_keys(target: &crate::sites::Target, best: &str) {
+    use super::sftp::Ssh;
+    let root = tempfile::tempdir().unwrap();
+    let store = crate::sites::Store::new(root.path().into());
+    let file = root.path().join("sites.json");
+    let open =
+        |approval: Option<&str>| Ssh::open(&store, target, None, "loopback".into(), approval).err();
+    let trust = |fingerprint: &str| {
+        let host = format!("[{}]:{}", target.host, target.port);
+        let list = serde_json::json!({ "sites": [], "hosts": { host: fingerprint } });
+        fs::write(&file, list.to_string()).unwrap();
+    };
+    // A list of an older version: the key it trusts is found, its type is noted, then it is asked for at once.
+    for (name, kind) in [
+        ("OZDEN_TEST_RSA", "ssh-rsa"),
+        ("OZDEN_TEST_ECDSA", "ecdsa-sha2-nistp256"),
+    ] {
+        trust(&std::env::var(name).unwrap());
+        assert_eq!(open(None), None, "{name}");
+        assert!(fs::read_to_string(&file).unwrap().contains(kind), "{name}");
+        assert_eq!(open(None), None, "{name}, its type is known");
+    }
+    // Another server behind the same name: nothing is sent to it before a yes to these two keys.
+    trust("SHA256:old");
+    let question = format!("CHANGED SHA256:old {best}");
+    assert_eq!(open(None).as_deref(), Some(question.as_str()));
+    let new_server = format!("VERIFY {best}");
+    assert_eq!(open(Some(&new_server)).as_deref(), Some(question.as_str()));
+    assert_eq!(open(Some(&question)), None);
+    assert_eq!(open(None), None);
 }
 
 // The server refuses the data in its folder "full" and drops the connection in "cut".
@@ -537,6 +665,14 @@ fn exercise(remote: &mut Remote) {
             .modified
             .to_string(),
     };
+    // The app keeps the place of an SFTP file as a path of this computer: "/site\\name" on Windows.
+    let place = match remote {
+        Remote::Ftp(_) => format!("{}/{name}", listing.path),
+        Remote::Sftp(_) => Path::new(&listing.path)
+            .join(name)
+            .to_string_lossy()
+            .into_owned(),
+    };
     remote.browse(&original).unwrap();
     // Preserve an existing destination when the prefix differs, even if
     // timestamps and the final 64 KiB of the partial copy match.
@@ -555,7 +691,7 @@ fn exercise(remote: &mut Remote) {
         let partial = Partial::open(
             &mut flow,
             &target,
-            format!("{}/{name}", listing.path),
+            place.clone(),
             Some(bytes.len() as u64),
             Some(stamp.clone()),
         )
@@ -636,18 +772,17 @@ fn exercise(remote: &mut Remote) {
     file.save_as = None;
     fs::write(&target, b"old").unwrap();
     file.policy = Policy::Newer;
-    let output = File::options().write(true).open(&target).unwrap();
-    output
-        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(60))
-        .unwrap();
+    // Closed again at once: Windows does not replace an open file.
+    let set_time = |time: SystemTime| {
+        let output = File::options().write(true).open(&target).unwrap();
+        output.set_modified(time).unwrap();
+    };
+    set_time(SystemTime::UNIX_EPOCH + Duration::from_secs(60));
     assert!(matches!(
         run(remote, &download, &file),
         Ok(Outcome::Done { .. })
     ));
-    let output = File::options().write(true).open(&target).unwrap();
-    output
-        .set_modified(SystemTime::now() + Duration::from_secs(86400))
-        .unwrap();
+    set_time(SystemTime::now() + Duration::from_secs(86400));
     assert!(matches!(
         run(remote, &download, &file),
         Ok(Outcome::Skipped)

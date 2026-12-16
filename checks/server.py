@@ -42,6 +42,19 @@ def check(secure, window=False):
             # A link in the folder must not stop an upload with another name.
             (root / "data" / "www").symlink_to(root / "data" / "timeline.txt")
 
+        (root / "data" / "mixed").mkdir()
+        (root / "data" / "abrupt").mkdir()
+        for name in ("source.bin", "nosize.bin"):
+            (root / "data" / "abrupt" / name).write_bytes(bytes(range(256)) * 1024)
+        # What the folder "mixed" shows besides its files: itself with its whole path, a name that is not UTF-8
+        # and a line nobody can read.
+        old_name = "ürün.txt".encode("iso-8859-9")
+        mixed_list = [b"-rw-r--r--   1 user  staff   3 Dec 13 17:21 " + old_name + b"\r\n",
+                      b"?????????? ? ?     ?       ?            ? lost.txt\r\n"]
+        mixed_mlsd = [b"type=cdir;modify=20261213172100; /mixed\r\n",
+                      b"type=file;size=3;modify=20261213172100; " + old_name + b"\r\n",
+                      b"type=OS.unix=socket;modify=20261213172100; lost.txt\r\n"]
+
         # A port that is taken but never listens: a firewall in front of the data ports.
         closed = socket.socket()
         closed.bind(("127.0.0.1", 0))
@@ -53,6 +66,14 @@ def check(secure, window=False):
                 return super().validpath(str(path)) and not any(
                     os.path.lexists(part) and part.name not in os.listdir(part.parent)
                     for part in (path, *path.parents) if root / "data" in part.parents)
+
+            def format_list(self, *args, **kwargs):
+                yield from super().format_list(*args, **kwargs)
+                yield from mixed_list if self.cwd == "/mixed" else ()
+
+            def format_mlsx(self, *args, **kwargs):
+                yield from super().format_mlsx(*args, **kwargs)
+                yield from mixed_mlsd if self.cwd == "/mixed" else ()
 
         class Handler(TLS_FTPHandler if secure else FTPHandler):
             abstracted_fs = ExactFiles
@@ -68,6 +89,12 @@ def check(secure, window=False):
                     self.respond("502 No file timestamp.")
                     return
                 return super().ftp_MDTM(path)
+
+            def ftp_SIZE(self, path):
+                if Path(path).name == "nosize.bin":
+                    self.respond("502 No file size.")
+                    return
+                return super().ftp_SIZE(path)
 
             authorizer = DummyAuthorizer()
             authorizer.add_user("test", "loopback", str(root / "data"), perm="elradfmwM")
@@ -99,6 +126,13 @@ def check(secure, window=False):
                         self.close()
                         return
                     super().handle_ssl_established()
+
+                # In the folder "abrupt" the data connection ends without the goodbye of TLS (close_notify).
+                def _do_ssl_shutdown(self):
+                    if not self.cmd_channel or self.cmd_channel.fs.cwd != "/abrupt":
+                        return super()._do_ssl_shutdown()
+                    self._ssl_established = False
+                    self.close()
 
             def on_connect(self):
                 self._current_facts.append("unix.mode")

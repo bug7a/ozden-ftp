@@ -14,11 +14,11 @@
 mod replace;
 
 use super::*;
-use crate::sites::{Store, Target};
+use crate::sites::{HostKey, Store, Target};
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine};
 use ssh2::{
-    ErrorCode, FileStat, HashType, KeyboardInteractivePrompt, OpenFlags, OpenType, Prompt,
-    RenameFlags, Session, Sftp,
+    ErrorCode, FileStat, HashType, KeyboardInteractivePrompt, MethodType, OpenFlags, OpenType,
+    Prompt, RenameFlags, Session, Sftp,
 };
 
 const STOPPED: &str = "The server stopped writing the file. Check its free space and quota.";
@@ -67,6 +67,65 @@ fn sign_in(ssh: &Session, user: &str, password: &str) -> std::result::Result<(),
     ssh.userauth_password(user, password)
 }
 
+// The type is the first text of the key itself: its length, then "ssh-ed25519".
+fn key_kind(key: &[u8]) -> Option<String> {
+    let (length, rest) = key.split_at_checked(4)?;
+    let name = rest.get(..u32::from_be_bytes(length.try_into().ok()?) as usize)?;
+    String::from_utf8(name.to_vec()).ok()
+}
+
+// The methods a key can sign with have its name, but an RSA key has newer ones too.
+fn signs(method: &str, kind: &str) -> bool {
+    method == kind || (kind == "ssh-rsa" && method.starts_with("rsa-sha2-"))
+}
+
+// A server has a key of each type (RSA, ECDSA, Ed25519), each with its own fingerprint, and shows one of them:
+// the type that is asked for first.
+fn greet(target: &Target, kind: &str) -> Result<(Session, HostKey)> {
+    const UNREADABLE: &str = "No server fingerprint.";
+    let mut ssh = Session::new().map_err(|_| NETWORK)?;
+    ssh.set_timeout(TIMEOUT.as_millis() as u32);
+    if !kind.is_empty() {
+        let mut methods = ssh
+            .supported_algs(MethodType::HostKey)
+            .map_err(|_| UNREADABLE)?;
+        methods.sort_by_key(|method| !signs(method, kind));
+        ssh.method_pref(MethodType::HostKey, &methods.join(","))
+            .map_err(|_| UNREADABLE)?;
+    }
+    ssh.set_tcp_stream(connect_socket(&target.host, target.port)?);
+    ssh.handshake()
+        .map_err(|_| "SSH handshake failed. Check the host and port.")?;
+    let hash = ssh.host_key_hash(HashType::Sha256).ok_or(UNREADABLE)?;
+    let key = HostKey {
+        fingerprint: format!("SHA256:{}", STANDARD_NO_PAD.encode(hash)),
+        kind: ssh
+            .host_key()
+            .and_then(|(key, _)| key_kind(key))
+            .ok_or(UNREADABLE)?,
+    };
+    Ok((ssh, key))
+}
+
+// OpenSSH asks first for the type it knows, so a better key the server got later is not a changed key.
+// WHY the second part: an older version saved no type, and on Windows it could only read RSA keys. Such a
+// trusted key is looked for among the other keys of the server before anyone hears that it changed.
+fn meet(store: &Store, target: &Target) -> Result<(Session, HostKey)> {
+    let known = store.known(target)?.unwrap_or_default();
+    let first = greet(target, &known.kind)?;
+    let trusted = known.fingerprint.is_empty() || known.fingerprint == first.1.fingerprint;
+    if trusted || !known.kind.is_empty() {
+        return Ok(first);
+    }
+    for kind in ["ssh-rsa", "ecdsa-sha2-nistp256"] {
+        let other = greet(target, kind)?;
+        if other.1.fingerprint == known.fingerprint {
+            return Ok(other);
+        }
+    }
+    Ok(first)
+}
+
 impl Ssh {
     pub fn open(
         store: &Store,
@@ -76,17 +135,9 @@ impl Ssh {
         approval: Option<&str>,
     ) -> std::result::Result<Self, String> {
         target.validate()?;
-        let mut ssh = Session::new().map_err(|_| NETWORK)?;
-        ssh.set_timeout(TIMEOUT.as_millis() as u32);
-        ssh.set_tcp_stream(connect_socket(&target.host, target.port)?);
-        ssh.handshake()
-            .map_err(|_| "SSH handshake failed. Check the host and port.")?;
-        let hash = ssh
-            .host_key_hash(HashType::Sha256)
-            .ok_or("No server fingerprint.")?;
-        let fingerprint = format!("SHA256:{}", STANDARD_NO_PAD.encode(hash));
+        let (ssh, key) = meet(store, target)?;
         // No password lookup or client key use until this exact host key is trusted.
-        store.verify(target, &fingerprint, approval)?;
+        store.verify(target, &key, approval)?;
         let secret = store.password(id, target, password)?;
         if target.key.is_empty() {
             sign_in(&ssh, &target.user, &secret)
@@ -252,12 +303,17 @@ impl Ssh {
                 return Err("File size changed during transfer.");
             }
             self.destination(&remote, replace)?;
-            if let Some(mode) = mode {
+            let bits = |mode: Option<u32>| mode.map(|mode| mode & 0o7777);
+            // WHY the look first: a server over an object store (AWS Transfer on S3) shows the same permissions for
+            // every file and refuses every change of them, so no file could be replaced there.
+            if mode.is_some()
+                && bits(self.channel.lstat(&temporary).map_err(error)?.perm) != bits(mode)
+            {
                 let stat = FileStat {
                     size: None,
                     uid: None,
                     gid: None,
-                    perm: Some(mode & 0o7777),
+                    perm: bits(mode),
                     atime: None,
                     mtime: None,
                 };
