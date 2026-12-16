@@ -33,7 +33,7 @@ SPDX-License-Identifier: Apache-2.0
     const sample = { name: "Portfolio", id: "sample", kept: false, last: null,
         target: {host: "ftp.example.com", port: 22, user: "demo", protocol: "sftp", key: ""},
         bookmarks: { "Portfolio": {local: local.path, remote: remote.path} } };
-    window.__TAURI__ = { app: { getVersion: async () => "0.3.4" }, core: {
+    window.__TAURI__ = { app: { getVersion: async () => "0.3.5" }, core: {
         Channel: class {},
         async invoke(command, { request, progress }) {
             if (command !== "execute") throw new Error(command);
