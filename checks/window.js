@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-window.js — Ozden FTP v0.3.2
+window.js — Ozden FTP v0.3.4
 Exercise sites and queued transfers through the desktop bridge.
 
 Started Date: December 2026
@@ -98,6 +98,18 @@ SPDX-License-Identifier: Apache-2.0
         expect(transfers.rows.length === 4 && transfers.rows.every(row => row.state === "Done"), "folder drop");
         await accept(dropFiles([startFolders.local + "/drop.bin"]), "Upload");
         expect(app.remote.table.select("drop.bin"), "external path");
+        // Files over the middle of the server pane, as the web view tells it: px of the page, on Windows of the screen.
+        const { event, webview } = window.__TAURI__;
+        const view = { kind: "Webview", label: webview.getCurrentWebview().label };
+        const pane = app.remote.panel.elem.getBoundingClientRect();
+        const scale = navigator.userAgent.includes("Windows") ? devicePixelRatio : 1;
+        const position = { x: (pane.left + pane.width / 2) * scale, y: (pane.top + pane.height / 2) * scale };
+        await event.emitTo(view, "tauri://drag-enter", { paths: [], position });
+        for (let i = 0; i < 20 && !app.remote.dropping; i++) await wait();
+        expect(app.remote.dropping, "layer of a desktop drop");
+        await event.emitTo(view, "tauri://drag-leave", {});
+        for (let i = 0; i < 20 && app.remote.dropping; i++) await wait();
+        expect(!app.remote.dropping, "end of a desktop drop");
         expect(app.remote.table.select(name), "download selection");
         await browse(app.local, "download");
         expect(app.local.table.shownRows.length === 0, "empty local directory");
@@ -148,6 +160,20 @@ SPDX-License-Identifier: Apache-2.0
                 expect(!states.includes("Canceled") || message.includes(tx("Canceled")), "cancel retained");
                 expect(app.connected !== lost, "connection state");
             }
+            // The second download loses the connection: the first file is there, so the local pane reads it.
+            app.connected = true;
+            transfers.rows = [];
+            let shown = 0;
+            execute = async request => {
+                if (request.kind === "browse" && !request.remote) shown++;
+                if (request.kind === "browse") return desktop(request);
+                if (request.kind === "transfer" && request.job.name === "1") throw disconnected;
+                return { status: "done", bytes: 1 };
+            };
+            await work(() => startQueue(["0", "1", "2"].map(name => ({ name, size: 1, directory: false })), false));
+            expect(shown === 1, "local files after a lost connection");
+            expect(app.status.elem.textContent.includes(tx(disconnected)) && !app.connected, "lost connection");
+            expect(transfers.rows.map(row => row.state).join() === "Done,Failed,Waiting", "states after a lost connection");
         } finally {
             execute = desktop;
         }
