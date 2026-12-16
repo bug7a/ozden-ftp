@@ -87,6 +87,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 
 - Aşağıdaki 5 düzeltme (`v0.3.5`, `340f028`). Boyutlar 0.3.4 ile neredeyse aynı. Site yenilendi (gh-pages `db0da10`): "Tanıdığınız sunucular" yazısı değişen anahtarın artık sorulduğunu söyler, demo onayı sorunun bütün metniyle karşılaştırır.
 - Denendi: iki dmg'nin sürümü ve kimliği, Apple Silicon olanın penceresi (boş bir ev klasörüyle); winpc'de Windows 11: 0.3.4'ün üstüne sessiz kuruldu (tek kayıt, 0.3.5), pencere açıldı, sonra kaldırıldı; `try-deb.yml`: Ubuntu 22.04 ve 24.04; yayındaki dokuz dosyanın bağlantısı. Denenmedi: Intel dmg'sini açmak, `.msi`, `.rpm`, AppImage.
+- Yayımlanan 0.3.5 bu Mac'e (0.3.3'ün yerine) ve winpc'ye kuruldu. Mac'te açıldı, `sites.json` değişmedi.
 
 ## İkinci hata taraması ve 5 düzeltme · 2026-12-16
 
