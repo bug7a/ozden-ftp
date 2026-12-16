@@ -27,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
 // *** THE SETTINGS
 
 const SITE_CONFIG = {
-    version: "0.3.3",
+    version: "0.3.4",
     // 0: there is no file to download yet, the first buttons go to the demo and to GitHub. 1: the downloads below.
     isReleased: 1,
     demoFolder: "demo/", // here a page that reads the app, on the web the app itself (tools/make-site.sh)
@@ -46,8 +46,8 @@ const SITE_CONFIG = {
             { key: "macIntel", type: ".dmg", file: "Ozden.FTP_{version}_x64.dmg", size: "6.3 MB" },
         ],
         windows: [
-            { key: "windowsSetup", type: ".exe", file: "Ozden.FTP_{version}_x64-setup.exe", size: "2.6 MB" },
-            { key: "windowsMsi", type: ".msi", file: "Ozden.FTP_{version}_x64_en-US.msi", size: "3.4 MB" },
+            { key: "windowsSetup", type: ".exe", file: "Ozden.FTP_{version}_x64-setup.exe", size: "3.7 MB" },
+            { key: "windowsMsi", type: ".msi", file: "Ozden.FTP_{version}_x64_en-US.msi", size: "5.0 MB" },
         ],
         linux: [
             { key: "linuxDeb", type: ".deb", file: "Ozden.FTP_{version}_amd64.deb", size: "6.0 MB" },

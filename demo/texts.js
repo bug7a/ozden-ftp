@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-texts.js — Ozden FTP v0.3.1
+texts.js — Ozden FTP v0.3.4
 Interface labels and messages from the file service.
 
 Started Date: December 2026
@@ -173,6 +173,7 @@ const translations = {
     "The folder is not empty.": "Klasör boş değil.",
     "Cannot verify the destination. The listing is incomplete.": "Hedef doğrulanamadı. Klasörün tamamı okunamadı.",
     "The server is out of space.": "Sunucuda yer kalmadı.",
+    "The server stopped writing the file. Check its free space and quota.": "Sunucu dosyayı yazmayı yarıda bıraktı. Boş disk alanını ve kotasını kontrol et.",
     "The server could not keep the permissions of the file. Retry with Save as.": "Sunucu dosyanın izinlerini koruyamadı. Farklı kaydet ile yeniden dene.",
     "File size changed during transfer.": "Aktarım sırasında dosya boyutu değişti.",
     "Another operation is running.": "Başka bir işlem devam ediyor.",

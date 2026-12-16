@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-drop.js — Ozden FTP v0.3
+drop.js — Ozden FTP v0.3.4
 Panel drag gestures and desktop file drops onto the server pane.
 
 Started Date: December 2026
@@ -170,6 +170,13 @@ function dropFiles(paths) {
     });
 }
 
+// WHY: macOS and Linux give the place of a drop in the px of the page, Windows in the px of the screen. Tauri
+// calls both "physical".
+function dropPoint(position) {
+    const scale = navigator.userAgent.includes("Windows") ? devicePixelRatio : 1;
+    return [position.x / scale, position.y / scale];
+}
+
 function enableDrops() {
     attachDrag(app.local, app.remote);
     attachDrag(app.remote, app.local);
@@ -177,7 +184,7 @@ function enableDrops() {
     window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
         const position = payload.position;
         const over = app.connected && !app.busy && position &&
-            insidePane(app.remote, position.x / devicePixelRatio, position.y / devicePixelRatio);
+            insidePane(app.remote, ...dropPoint(position));
         markDrop(app.remote, over && payload.type !== "drop");
         if (over && payload.type === "drop") dropFiles(payload.paths);
     }).catch(() => note(tx("Desktop drop is unavailable."), true));

@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-queue.js — Ozden FTP v0.3.1
+queue.js — Ozden FTP v0.3.4
 Serial transfer queue and conflict handling for both panes.
 
 Started Date: December 2026
@@ -251,6 +251,10 @@ async function runQueue() {
         }
         const destination = view.upload ? app.remote : app.local;
         warning = await refreshAfterWrite(destination);
+    } catch (error) {
+        // The connection is lost: the files that came before it are on this computer, so they are shown.
+        if (!view.upload) await refreshAfterWrite(app.local);
+        throw error;
     } finally {
         view.running = false;
         view.table.updateRows(view.rows.map(queueRow));
