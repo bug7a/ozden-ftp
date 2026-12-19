@@ -42,6 +42,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - 2026-12-14 — FTPS için native-tls yerine rustls (ring) ve sistemin sertifika deposu (rustls-platform-verifier). Veri bağlantıları girişin TLS oturumunu sürdürür; vsftpd bunu varsayılan olarak ister. TLS 1.2 ile sınırlı: rustls bir TLS 1.3 biletini bir kez kullanır ve yükleme sunucunun yeni biletini okumaz, birkaç yüklemeden sonra sunucu reddeder.
 - 2026-12-14 — Üzerine yazılan dosya izinlerini korur: SFTP `setstat`, FTP `SITE CHMOD` (izin listede görünüyorsa). Korunamazsa eski dosya yerinde kalır ve Farklı kaydet önerilir; gizli bir dosya sessizce herkese açılmaz.
 - 2026-12-16 — Windows'ta da SFTP için OpenSSL: her sistemde aynı anahtarlar ve sunucular çalışır. Bedeli daha büyük bir Windows programı.
+- 2026-12-19 — SourceForge'da yalnız son sürüm ve yalnız dosyalar: kod, hata kayıtları ve destek GitHub'da kalır (iki yerde ayrı topluluk olmasın). Ayrıntı: "SourceForge · 2026-12-19".
 
 ## 0.1 doğrulama kaydı · 2026-12-13
 
@@ -82,6 +83,13 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Chrome üzerinde örnek kuyrukla 1120 × 660 Türkçe açık ve 920 × 510 İngilizce koyu tema incelendi. Rust testleri, biçim denetimi, Clippy ve JavaScript sözdizimi denetimi geçti.
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
+
+## SourceForge · 2026-12-19
+
+- https://sourceforge.net/projects/ozden-ftp/ (hesap `bug7a`), Buğra'nın isteğiyle ("Başla: 1, 2A, 3, 4"). GitHub'ın içe aktarma aracıyla yalnız sürüm dosyaları alındı; 0.3.5 dışındaki üç klasör silindi (0.3.2 eski "Ozden Transfer" adıyla). Destek bağlantısı GitHub Issues.
+- Varsayılan indirme: Windows `x64-setup.exe`, Mac `aarch64.dmg`, Linux `amd64.deb`; üçünün SHA-256'sı GitHub'dakiyle aynı. Açıklamanın başında imzasız paketi açma adımları; sonunda README'deki gibi Codex ve Claude Code satırı.
+- Kategoriler: FTP Clients, SFTP Clients, Apache 2.0, üç sistem, Beta, İngilizce ve Türkçe. Ekran görüntüleri: `docs/images/window-light.png` ve koyu bir tane (`checks/preview.js`'in örnek verileriyle).
+- **Yeni sürümler kendiliğinden gelmez**: SourceForge'un otomatik eşitlemesi GitHub'da `write:repo_hook` izni istiyor; Buğra'nın kararını bekliyor. O gelene kadar her sürümde: Admin → Import (GitHub, yalnız Downloads) ya da dosyalar elle.
 
 ## 0.3.5 sürümü · 2026-12-16
 
