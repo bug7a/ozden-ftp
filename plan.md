@@ -87,9 +87,9 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 ## SourceForge · 2026-12-19
 
 - https://sourceforge.net/projects/ozden-ftp/ (hesap `bug7a`), Buğra'nın isteğiyle ("Başla: 1, 2A, 3, 4"). GitHub'ın içe aktarma aracıyla yalnız sürüm dosyaları alındı; 0.3.5 dışındaki üç klasör silindi (0.3.2 eski "Ozden Transfer" adıyla). Destek bağlantısı GitHub Issues.
-- Varsayılan indirme: Windows `x64-setup.exe`, Mac `aarch64.dmg`, Linux `amd64.deb`; üçünün SHA-256'sı GitHub'dakiyle aynı. Açıklamanın başında imzasız paketi açma adımları; sonunda README'deki gibi Codex ve Claude Code satırı.
+- Üç sistemin dosyasının (`x64-setup.exe`, `aarch64.dmg`, `amd64.deb`) SHA-256'sı GitHub'dakiyle aynı. Açıklamanın başında imzasız paketi açma adımları; sonunda README'deki gibi Codex ve Claude Code satırı.
 - Kategoriler: FTP Clients, SFTP Clients, Apache 2.0, üç sistem, Beta, İngilizce ve Türkçe. Ekran görüntüleri: `docs/images/window-light.png` ve koyu bir tane (`checks/preview.js`'in örnek verileriyle).
-- **Yeni sürümler kendiliğinden gelmez**: SourceForge'un otomatik eşitlemesi GitHub'da `write:repo_hook` izni istiyor; Buğra'nın kararını bekliyor. O gelene kadar her sürümde: Admin → Import (GitHub, yalnız Downloads) ya da dosyalar elle.
+- **Yeni sürümler kendiliğinden gelir** (Buğra'nın "1A" kararı, aynı gün): deponun webhook'u (yalnız Release olayı, gizli anahtarı Buğra yapıştırdı) `sourceforge.net/p/<proje>/files-sf/github_webhook`'a gider; SourceForge'un otomatik kurulumu GitHub'da `write:repo_hook` (bütün depolar) istediği için seçilmedi. Elle seçilen varsayılan indirme dosyaya bağlı kalır, yeni sürüme geçmez: varsayılanlar kaldırıldı, düğmeyi SourceForge kendisi seçer (en yeni `.msi`, `aarch64.dmg`, `.AppImage`). Eski sürüm klasörleri SourceForge'da birikir; silmek isteğe bağlı.
 
 ## 0.3.5 sürümü · 2026-12-16
 
