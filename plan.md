@@ -84,6 +84,14 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## Uzun adlar ve ipucunun yeri · 2026-12-23 (yayımlanmadı)
+
+- Yeniden adlandırma, yeni klasör, farklı kaydet, site ve yer imi pencerelerinde 30 harften sonrası yazılmıyordu, uyarı da yoktu: kitin `TextField`'ı kendi başına 30'da durur. `ui/comp/dialog.js` kitin 22 Aralık sürümü oldu, sınırı kaldırır. Site ve yer imi adı 100 harfte durur, çünkü `sites.rs` daha uzununu kabul etmez.
+- Duran farenin altına bir düğme gelince (örneğin bir pencere kapanınca) ipucu sol üst köşede çıkıyordu. `ui/comp/tooltip.js` kitin 23 Aralık sürümü oldu.
+- Kitin yalnız bu iki dosyası yenilendi; öteki kopyalar ve basic.js (26.12.09) aynı.
+- Pencere denemesine iki adım eklendi: ipucunun yeri ve 30 harften uzun adla klasör. İkisi de eski kopyalarla düşüyor. Deneme Windows'u artık `navigator.platform` ile tanır.
+- Denendi: winpc'de pencere denemesinin tamamı. Denenmedi: macOS, Linux.
+
 ## Açılış rengi ve simgeler · 2026-12-23 (yayımlanmadı)
 
 - **Açılış:** koyu temada pencere önce beyaz geliyordu; web görünümü sayfası çizilene kadar beyazdır. Pencere artık gizli yapılır (`"visible": false`), sistemin teması sorulur, zemin sayfanın rengine boyanır ve hemen gösterilir (`show_window()`, main.rs). Sayfanın yüklenmesi beklenmez: o yol pencereyi daha da geç gösterirdi. Ozden DB ile aynı yol.

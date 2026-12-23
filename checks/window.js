@@ -51,13 +51,6 @@ SPDX-License-Identifier: Apache-2.0
         expect(!opensMenu(app.remote.panel) && !opensMenu(app.status), "no reload menu");
         expect(app.host.elem.querySelector("input").dispatchEvent(
             new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), "menu of a field");
-        const name = "örnek.bin";
-        expect(app.local.table.select(name), "local listing");
-        app.host.setValue("127.0.0.1");
-        app.port.setValue(String(window.testPort));
-        app.username.setValue("test");
-        app.password.setValue("loopback");
-        app.protocol.setValue("ftp");
         const accept = async function (pending, label) {
             await wait();
             const confirm = [...document.querySelectorAll('[role="dialog"] [role="button"]')]
@@ -66,6 +59,30 @@ SPDX-License-Identifier: Apache-2.0
             confirm.click();
             await pending;
         };
+        // A button that comes under a mouse that stands still gets a mouseover and no mousemove: its hint is at the mouse.
+        const button = app.about.elem.getBoundingClientRect();
+        const mouse = { bubbles: true, clientX: button.left + button.width / 2, clientY: button.top + button.height / 2 };
+        app.about.elem.dispatchEvent(new MouseEvent("mouseover", mouse));
+        const hint = window.lblHint.elem.getBoundingClientRect();
+        app.about.elem.dispatchEvent(new MouseEvent("mouseout", mouse));
+        expect(hint.top >= mouse.clientY && hint.top < button.bottom + 40 && hint.right > button.left, "place of a hint");
+        // A name of more than 30 letters, typed as with the keyboard: a field of the kit alone stops there.
+        const longName = "a folder with a name of more than thirty letters";
+        const created = edit(app.local, "create");
+        for (let i = 0; i < 50 && !Dialog.getTop(); i++) await wait();
+        const nameField = Dialog.getTop().elem.querySelector("input");
+        nameField.focus();
+        document.execCommand("insertText", false, longName);
+        expect(nameField.value === longName, "long name typed: " + nameField.value);
+        await accept(created, "Save");
+        expect(app.local.table.select(longName), "folder with a long name");
+        const name = "örnek.bin";
+        expect(app.local.table.select(name), "local listing");
+        app.host.setValue("127.0.0.1");
+        app.port.setValue(String(window.testPort));
+        app.username.setValue("test");
+        app.password.setValue("loopback");
+        app.protocol.setValue("ftp");
         await accept(saveSite(), "Save");
         expect(selectedSite()?.name === "127.0.0.1" && !selectedSite().kept, "saved profile");
         const saved = sites.selected;
@@ -107,7 +124,7 @@ SPDX-License-Identifier: Apache-2.0
         const { event, webview } = window.__TAURI__;
         const view = { kind: "Webview", label: webview.getCurrentWebview().label };
         const pane = app.remote.panel.elem.getBoundingClientRect();
-        const scale = navigator.userAgent.includes("Windows") ? devicePixelRatio : 1;
+        const scale = navigator.platform.startsWith("Win") ? devicePixelRatio : 1;
         const position = { x: (pane.left + pane.width / 2) * scale, y: (pane.top + pane.height / 2) * scale };
         await event.emitTo(view, "tauri://drag-enter", { paths: [], position });
         for (let i = 0; i < 20 && !app.remote.dropping; i++) await wait();

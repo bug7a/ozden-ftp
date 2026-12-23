@@ -6,7 +6,6 @@ Dialog - v26.12
 
 A dialog window over the page: a title, a message, your fields (inputs) or any content, and buttons. The page under
 it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
-NOTE: still in development: more style packages come; their buttons may be animated.
 
 - Buttons (SmartButton, load it first): [{ text, type, key, iconFile, align, ask, ariaLabel, onClick }]
   - type: "primary" (the main action), "secondary" (Cancel), "danger" (a delete), "warning", "success", "info"
@@ -16,8 +15,9 @@ NOTE: still in development: more style packages come; their buttons may be anima
     over it; the second one runs onClick. It forgets after 5 s. (The ask of SmartButton.)
   - onClick(dialog, button) returns false: the dialog stays open. A Promise: the button waits (its clock), the
     others are disabled, and the dialog closes when it ends (a rejected one keeps it open).
-- Fields: fields: [{ key, titleText, placeholder, value, required, validate(value) -> error text }] make TextField
-  fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). A "primary" button checks
+- Fields: fields: [{ key, titleText, placeholder, value, required, maxLength, validate(value) -> error text }] make
+  TextField fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). maxLength: the most
+  letters that can be typed, 0 (its default) is no limit; Dialog.prompt() takes it too. A "primary" button checks
   them first: an error is written under the message and the field gets the focus. getValues() -> { key: value }.
 - content(dialog): any objects in the body (under the message).
 - A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
@@ -38,6 +38,8 @@ NOTE: still in development: more style packages come; their buttons may be anima
 - Motion: the cover (box.cover, a layer under the card) fades in from nothing and the card rises 50 px while it comes
   (0.2 s); it goes at once; none with reduced motion.
 - Style packages: "ozden" (default), "ozdenDark" (for a dark page; Dialog.confirm / alert / prompt take styleName too),
+  "light" / "dark" (the themes of the kit, the names the other components have): today "ozden" / "ozdenDark" with the
+  light / dark buttons of SmartButton (no line at their bottom),
   "minimal", "minimalDark" (_designs/minimal-theme.htm: a card with a line, no shadow, the minimal buttons and fields).
   (Dialog.styles)
 - The buttons: style.buttons[type] = { styleName, tone, style }: a template of SmartButton
@@ -82,7 +84,7 @@ const DialogDefaults = {
     titleText: "",
     messageText: "",
     allowHtml: 0, // 1: the title and the message are HTML (only for your own texts)
-    fields: [], // [{ key, titleText, placeholder, value, required, validate }]
+    fields: [], // [{ key, titleText, placeholder, value, required, maxLength, validate }]
     content: null, // function (dialog) {}: objects in the body
     buttons: [], // [{ text, type, key, iconFile, align, ask, ariaLabel, onClick }]
     closeOnCover: 1, // a click on the cover closes it
@@ -97,7 +99,7 @@ const DialogDefaults = {
     scale: null, // every size multiplied (Ex: 1.5). null: basic.uiScale (1 / page.zoom on a page fitted with page.fit())
     onOpen: function (self) { },
     onClose: function (self, reason, buttonKey) { }, // reason: "button", "escape", "cover", "api"
-    styleName: "ozden", // "ozden", "ozdenDark", "minimal", "minimalDark" or a name added to Dialog.styles
+    styleName: "ozden", // "ozden", "ozdenDark", "light", "dark", "minimal", "minimalDark" or a name added to Dialog.styles
     style: { // The ozden style package (default): the first dialog of smart-button-3-ozden.htm
         cover: { color: Black(0.8), zIndex: 4000 },
         card: {
@@ -174,7 +176,7 @@ const Dialog = function (params = {}) {
         return Object.assign({ type: "secondary", key: "button" + index, text: "" }, button);
     });
     const fieldList = (params.fields || []).map(function (field, index) {
-        return Object.assign({ key: "field" + index, titleText: "", placeholder: "", value: "", required: 0 }, field);
+        return Object.assign({ key: "field" + index, titleText: "", placeholder: "", value: "", required: 0, maxLength: 0 }, field);
     });
     delete params.content;
     delete params.buttons;
@@ -249,9 +251,10 @@ const Dialog = function (params = {}) {
                 placeholder: field.placeholder,
                 value: field.value,
                 required: field.required ? 1 : 0,
+                maxLength: field.maxLength, // WHY always given: a TextField of its own stops at 30 letters and says nothing
             });
         } else {
-            input = Input({ width: "100%", height: INPUT_HEIGHT, placeholder: field.placeholder || field.titleText, value: field.value });
+            input = Input({ width: "100%", height: INPUT_HEIGHT, placeholder: field.placeholder || field.titleText, value: field.value, maxLength: field.maxLength });
         }
         input.css = { maxWidth: "100%" };
         box.fieldList.push({ data: field, input: input });
@@ -915,7 +918,7 @@ Dialog.prompt = function (params = {}) {
             topIconFile: params.topIconFile || "",
             topIconTone: params.topIconTone || "",
             scale: params.scale,
-            fields: [{ key: "value", titleText: params.fieldText || "", placeholder: params.placeholder || "", value: params.value || "", required: params.required ? 1 : 0, validate: params.validate }],
+            fields: [{ key: "value", titleText: params.fieldText || "", placeholder: params.placeholder || "", value: params.value || "", required: params.required ? 1 : 0, maxLength: params.maxLength || 0, validate: params.validate }],
             buttons: [
                 { key: "cancel", text: params.cancelText || "Cancel", type: "secondary" },
                 { key: "ok", text: params.confirmText || "OK", type: "primary", onClick: function (dialog) { result = dialog.getValues().value; } },
@@ -982,6 +985,18 @@ Dialog.styles = {
         },
     },
 };
+// The light and dark themes of the kit, under the names the other components have: today ozden and ozdenDark with the
+// light / dark buttons of SmartButton (Cancel and icon keep their faint edge).
+// WHY names of their own: a page that says "light" follows the theme when it changes, "ozden" keeps this look.
+Dialog.createThemeStyle = function (baseStyle, buttonStyleName) {
+    const style = JSON.parse(JSON.stringify(baseStyle));
+    ["primary", "danger", "warning", "success", "info"].forEach(function (type) {
+        style.buttons[type].styleName = buttonStyleName;
+    });
+    return style;
+};
+Dialog.styles.light = Dialog.createThemeStyle(Dialog.styles.ozden, "light");
+Dialog.styles.dark = Dialog.createThemeStyle(Dialog.styles.ozdenDark, "dark");
 
 // The minimal theme (_designs/minimal-theme.htm): a card on the ground of the window with a line and no shadow, a
 // 14 px title, a 13 px message, the buttons at the right with no band under them: the minimal SmartButtons (the main
