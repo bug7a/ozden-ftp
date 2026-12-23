@@ -84,6 +84,13 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## 0.3.7 sürümü · 2026-12-23
+
+- Aşağıdaki başlık (`v0.3.7`, `e042d72`). Boyutlar 0.3.6 ile aynı. Site yenilendi (gh-pages `0e6a23b`): sürüm ve önizleme resmi. Sitenin kit kopyaları (`basic/`, `comp/`) bilerek 0.3.6'daki hâlinde kaldı: kitte o sırada kaydedilmemiş bir iş vardı.
+- Denendi: winpc'de (Windows 11) son kodla bütün denetimler ve pencere denemesi, 0.3.6'nın üstüne sessiz kurulum ve kurulan pencerenin açılışı; `try-deb.yml`: Ubuntu 22.04 ve 24.04; iki dmg'nin sürümü, kimliği ve imzası; yayındaki dokuz dosyanın bağlantısı.
+- Denenmedi: bu sürümün Mac paketlerini açmak (pencere kodu 0.3.6 ile aynı, o açılmıştı), macOS ve Linux'ta aktarımlar, `.msi`, `.rpm`, AppImage.
+- GitHub o gün Mac makinesi bulamadı ("The job was not acquired by Runner"): Apple Silicon işi üç kez düştü, dördüncüde derlendi. Çözümü `gh run rerun <numara> --failed`: aynı etiketten yalnız düşen işi yeniden yapar, taslaktaki öteki dosyalar kalır.
+
 ## SFTP'de derin klasörler ve yalnız harf büyüklüğü farklı adlar · 2026-12-23
 
 - **Yavaşlık:** SFTP'de her dosya için yoldaki bütün klasörler baştan listeleniyordu. Artık FTP'deki gibi derindeki klasöre bir kerede girilir (`enter()`, batch.rs ve sftp.rs). 62 ms'lik hatta küçük bir dosya, beş klasör içeride: 2,6 → 0,75 sn; derinlik artık fark etmiyor. Yoldaki bir bağlantı yine reddedilir: sunucunun verdiği gerçek yol istenenle karşılaştırılır (harf büyüklüğü sayılmaz).
