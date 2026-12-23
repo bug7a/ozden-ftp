@@ -44,7 +44,7 @@ def check(secure, window=False):
             (root / "data" / "www").symlink_to(root / "data" / "timeline.txt")
             # "strict" refuses a rename onto a name that is taken, "hidden" does not list a name with a dot.
             for path in ("strict/page.html", "strict/locked.txt", "strict/stuck.txt", "hidden/.htaccess",
-                         "hidden/.well-known/old.txt"):
+                         "hidden/.user.ini", "hidden/.well-known/old.txt"):
                 path = root / "data" / path
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"old")
@@ -87,7 +87,7 @@ def check(secure, window=False):
             def stat(self, path):
                 return self.with_mode(super().stat(path), path)
 
-            # IIS and FileZilla Server refuse this. "locked.txt" takes only its own old file back, "stuck.txt" nothing.
+            # IIS refuses this. "locked.txt" takes only its own old file back, "stuck.txt" nothing.
             def rename(self, src, dst):
                 name = Path(dst).name
                 refused = name == "stuck.txt" or name == "locked.txt" and not src.endswith(".old")
@@ -129,6 +129,19 @@ def check(secure, window=False):
                 port = closed.getsockname()[1]
                 self.respond(f"227 Entering passive mode (127,0,0,1,{port // 256},{port % 256}).")
 
+            # A download the app has left early: most servers say 426, some another number (FileZilla Server: 425).
+            def respond(self, resp, *args, **kwargs):
+                if resp.startswith("426 ") and not secure:
+                    resp = "451" + resp[3:]
+                super().respond(resp, *args, **kwargs)
+
+            # FileZilla Server does not know this command: it is only for a file that has other permissions.
+            def ftp_SITE_CHMOD(self, path, mode):
+                if stat.S_IMODE(self.fs.lstat(path).st_mode) == int(mode, 8):
+                    self.respond("500 Nothing to change.")
+                    return
+                return super().ftp_SITE_CHMOD(path, mode)
+
             def ftp_MDTM(self, path):
                 if Path(path).name == "unknown.txt":
                     self.respond("502 No file timestamp.")
@@ -157,11 +170,13 @@ def check(secure, window=False):
             handle_read_event = handle_read
 
         if secure:
-            # MLSD names the permission bits, as ProFTPD and Pure-FTPd do ("0644", not Python's "0o644").
+            # MLSD names the permission bits, as ProFTPD and Pure-FTPd do ("0644", not Python's "0o644"). In "hidden"
+            # only LIST shows them (FileZilla Server).
             class Files(ExactFiles):
                 def format_mlsx(self, *args, **kwargs):
+                    fact = b"unix.other=" if self.cwd == "/hidden" else b"unix.mode=0"
                     for line in super().format_mlsx(*args, **kwargs):
-                        yield line.replace(b"unix.mode=0o", b"unix.mode=0")
+                        yield line.replace(b"unix.mode=0o", fact)
 
             # The data connection must resume the TLS session of the login (vsftpd: require_ssl_reuse).
             class ReuseData(Handler.dtp_handler):

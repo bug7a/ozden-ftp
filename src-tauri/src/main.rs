@@ -57,7 +57,7 @@ enum Reply {
     Pair { local: Listing, remote: Listing },
     Sites(Vec<sites::Profile>),
     Outcome(batch::Outcome),
-    Entries(Vec<files::Entry>),
+    Entries(Vec<Option<files::Entry>>),
     Done,
 }
 
@@ -174,7 +174,7 @@ impl Session {
                     files::edit_local(&self.local, edit)?;
                 }
             }
-            Request::Dropped { paths } => return Ok(Reply::Entries(batch::dropped(paths)?)),
+            Request::Dropped { paths } => return Ok(Reply::Entries(batch::dropped(&paths))),
             Request::ClearPartial => self.saved = None,
             Request::Transfer { job } => {
                 let mut notify = |done, offset| {

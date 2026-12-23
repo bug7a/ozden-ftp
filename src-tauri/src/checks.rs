@@ -295,9 +295,8 @@ fn abrupt_end(remote: &mut Remote, secure: bool) {
     assert_eq!(remote.browse(&original).unwrap().path, original);
 }
 
-// The folder "strict" refuses a rename onto a name that is taken (IIS, FileZilla Server). Nothing new can get the
-// name "locked.txt" there: the old file has to come back. For "stuck.txt" that is refused too, and the person reads
-// where the old file is.
+// The folder "strict" refuses a rename onto a name that is taken (IIS). Nothing new can get the name "locked.txt"
+// there: the old file has to come back. For "stuck.txt" that is refused too, and the person reads where the old file is.
 fn strict_names(remote: &mut Remote) {
     let root = tempfile::tempdir().unwrap();
     let local = root.path();
@@ -340,7 +339,13 @@ fn hidden_names(remote: &mut Remote) {
     let folder = remote.browse("hidden").unwrap();
     assert!(folder.entries.is_empty());
     fs::create_dir(local.join(".well-known")).unwrap();
-    for name in [".htaccess", ".link", ".new", ".well-known/new.txt"] {
+    for name in [
+        ".htaccess",
+        ".user.ini",
+        ".link",
+        ".new",
+        ".well-known/new.txt",
+    ] {
         fs::write(local.join(name), b"new").unwrap();
     }
     let mut file = task(".htaccess", true);
@@ -351,6 +356,8 @@ fn hidden_names(remote: &mut Remote) {
     file.policy = Policy::Skip;
     assert!(matches!(run(remote, local, &file), Ok(Outcome::Skipped)));
     file.policy = Policy::Replace;
+    run(remote, local, &file).unwrap();
+    file.name = ".user.ini".into();
     run(remote, local, &file).unwrap();
     assert_eq!(run(remote, local, &task(".link", true)).err(), Some(EXISTS));
     assert!(matches!(
@@ -1000,6 +1007,26 @@ fn remote_mode(remote: &mut Remote, name: &str) -> Option<u32> {
     let listing = remote.browse("site").unwrap();
     remote.browse("..").unwrap();
     listing.entries.iter().find(|e| e.name == name)?.mode
+}
+
+#[test]
+fn dropped_items() {
+    let root = tempfile::tempdir().unwrap();
+    let path = |name: &str| root.path().join(name);
+    fs::write(path("file.txt"), b"text").unwrap();
+    fs::create_dir(path("folder")).unwrap();
+    let mut paths = vec!["file.txt".into(), path("gone.txt"), path("file.txt")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(path("file.txt"), path("link")).unwrap();
+        paths.push(path("link"));
+    }
+    paths.push(path("folder"));
+    let found = batch::dropped(&paths);
+    assert_eq!(found.len(), paths.len());
+    let names: Vec<_> = found.iter().flatten().map(|item| &item.name[..]).collect();
+    assert_eq!(names, ["file.txt", "folder"]);
+    assert!(found[2].is_some());
 }
 
 #[test]

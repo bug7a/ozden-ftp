@@ -84,15 +84,25 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## FileZilla Server ile deneme, iptal ve bırakılan bağlantılar · 2026-12-23 (yayımlanmadı)
+
+- winpc'ye FileZilla Server 1.13.2 kuruldu (Chocolatey paketinden, özeti ve imzası doğrulandı) ve uygulama ona karşı denendi: `exercise()` FTP ve FTPS ile, sonra gerçek pencere.
+- **Dolu ada geçişi kabul ediyor.** Aşağıdaki maddede "reddeder" diye anılması eski 0.9 sürümünün kaydına dayanıyordu; söz düzeltildi. Reddeden: IIS (Microsoft'un belgesine göre, denenmedi) ve Windows'ta `pyftpdlib`.
+- **O gün eklenen kodda bir hata bulundu:** listede görünmeyen bir dosya değiştirilirken eskinin izni `LIST`'ten, yeninin izni `MLSD`'den okunuyordu; FileZilla'nın `MLSD`'sinde izin olmadığı için gereksiz `SITE CHMOD` gidiyor, sunucu tanımayınca yükleme bitmiyordu. Artık ikisi de aynı yoldan okunur (`own_mode()`).
+- **İptal edilen indirme:** yalnız 426 yanıtı iptal sayılıyordu; FileZilla 425 der, satır "Başarısız" görünüyordu. Uygulama indirmeyi kendisi bıraktıysa artık onun nedeni geçerli.
+- **FTPS'te iptal:** FileZilla, şifreli bağlantı düzgün kapanış iletisiyle (`close_notify`) bırakılınca çoğu kez hiç yanıt vermiyor (80 denemede 41); 20 saniye sonra bağlantı kopmuş sayılıyordu. Soket önce kesilince 80'de 0. `ABOR` seçilmedi: yanıt sayısı sunucuya göre değişir, sonraki komut yanlış yanıtı okuyabilir.
+- **Bırakılan öğeler:** aralarında bir bağlantı ya da desteklenmeyen ad varsa hepsi reddediliyordu. Artık listelerdeki gibi atlanır, sayısı onay penceresinde yazar.
+- Denendi (winpc): `checks/server.py`, `checks/sftp.py`, Rust testleri, pencere denemesi, FileZilla Server (FTP ve FTPS dörder kez). Denenmedi: IIS, vsftpd, macOS, Linux.
+
 ## Windows sunucusunda Değiştir ve listelenmeyen adlar · 2026-12-23 (yayımlanmadı)
 
-- **Değiştir:** yükleme geçici adla gelir, sonra asıl ada geçer. IIS ve FileZilla Server dolu bir ada geçişi reddeder; Değiştir orada hep "Sunucu işlemi reddetti" ile bitiyordu. Artık ret gelince eski dosya `ozden-….old` adına çekilir, yenisi yerine geçer, eskisi silinir (`rename_over()`, files.rs). İkinci geçiş de reddedilirse eskisi adını geri alır; o da olmazsa ileti eski dosyanın nerede olduğunu söyler. Dolu ada izin veren sunucularda yol aynı kaldı.
+- **Değiştir:** yükleme geçici adla gelir, sonra asıl ada geçer. IIS dolu bir ada geçişi reddeder; Değiştir orada hep "Sunucu işlemi reddetti" ile bitiyordu. Artık ret gelince eski dosya `ozden-….old` adına çekilir, yenisi yerine geçer, eskisi silinir (`rename_over()`, files.rs). İkinci geçiş de reddedilirse eskisi adını geri alır; o da olmazsa ileti eski dosyanın nerede olduğunu söyler. Dolu ada izin veren sunucularda yol aynı kaldı.
 - Önce eskisini silmek daha kısaydı, seçilmedi: yenisi yerine geçemezse geriye hiçbir şey kalmazdı. Bedeli: ad, iki komut arasında sunucuda kısa bir an yok; bağlantı tam o anda koparsa eski dosya `.old` adıyla kalır (README, Limits). Ad rastgele, çünkü bir web sunucusu `.old` uzantılı eski bir betiğin kaynağını herkese gösterebilir.
 - **Listelenmeyen ad:** vsftpd noktayla başlayanları listelemez; Windows sunucusunda `Index.html` ile listedeki `index.html` aynı dosyadır. Bunlar soru sorulmadan hata veriyordu. Artık yüklemeden önce ad `SIZE` ile sorulur, dosya varsa her zamanki soru çıkar; `LIST <ad>` bağlantıyı ve izinleri söyler (`unlisted()`). `LIST -a` seçilmedi: bazı sunucular `-a`'yı dosya adı sanır. Klasör zaten varsa (`.well-known`) içine yüklenir (`make_folder()`).
 - SFTP'de yalnız harf büyüklüğü farkı sorundu (Windows ve macOS sunucuları); aynı düzeltme `sftp.rs`'te.
 - Yeni bir dosyada FTP'ye fazladan komut gitmez (`SIZE` zaten soruluyordu), SFTP'ye bir `lstat` gider.
 - `checks/server.py` ve `checks/sftp.py` ilk kez Windows'ta çalıştı. İkisi de orada yarıda kalıyordu: biri bu hata yüzünden, gerisi test sunucularının kendi kusurlarından (izin bitleri, `\` ayracı, `pyftpdlib`'in yarıda bırakılan TLS indirmesi).
-- Denendi (winpc, Windows 11): FTP, FTPS ve SFTP denemeleri, Rust testleri, pencere denemesi ve hatanın görüldüğü pencere. Yeni adımlar düzeltmesiz kodda düşüyor. Denenmedi: gerçek IIS, FileZilla Server ve vsftpd; macOS, Linux.
+- Denendi (winpc, Windows 11): FTP, FTPS ve SFTP denemeleri, Rust testleri, pencere denemesi ve hatanın görüldüğü pencere. Yeni adımlar düzeltmesiz kodda düşüyor. Denenmedi: gerçek IIS ve vsftpd; macOS, Linux.
 
 ## Uzun adlar ve ipucunun yeri · 2026-12-23 (yayımlanmadı)
 

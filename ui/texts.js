@@ -70,6 +70,7 @@ const translations = {
     "Drop here to download": "İndirmek için buraya bırak",
     "Desktop drop is unavailable.": "Masaüstünden sürükle bırak kullanılamıyor.",
     "Upload dropped items?": "Bırakılan öğeler yüklensin mi?",
+    "Links and unsupported names can not be uploaded.": "Bağlantılar ve desteklenmeyen adlar yüklenemez.",
     "This server could not replace the file safely. Retry with Save as.": "Sunucu dosyayı güvenle değiştiremedi. Farklı kaydet ile yeniden dene.",
     "Cannot compare modification dates.": "Değişiklik tarihleri karşılaştırılamadı.",
     "Folder tree is too deep.": "Klasör iç içe geçme sınırını aşıyor.",

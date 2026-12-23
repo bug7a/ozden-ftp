@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
-    net::{SocketAddr, TcpStream, ToSocketAddrs},
+    net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs},
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant, SystemTime},
@@ -556,6 +556,17 @@ fn unlisted(client: &mut Client, here: &Listing, name: &str) -> Result<Option<En
     if check_listed(here, name, true)?.is_some() || client.size(name).is_err() {
         return Ok(None);
     }
+    Ok(Some(Entry {
+        name: name.to_owned(),
+        directory: false,
+        size: 0,
+        modified: 0,
+        mode: own_mode(client, name)?,
+    }))
+}
+
+// The permission bits in the line of the file itself; a link is refused.
+fn own_mode(client: &mut Client, name: &str) -> Result<Option<u32>> {
     let lines = lines(client, &format!("LIST {name}")).unwrap_or_default();
     let found = read_lines(String::new(), lines, false);
     let same = |other: &str| other.to_lowercase() == name.to_lowercase();
@@ -563,13 +574,7 @@ fn unlisted(client: &mut Client, here: &Listing, name: &str) -> Result<Option<En
         return Err(EXISTS);
     }
     let line = found.entries.iter().find(|item| same(&item.name));
-    Ok(Some(Entry {
-        name: name.to_owned(),
-        directory: false,
-        size: 0,
-        modified: 0,
-        mode: line.and_then(|item| item.mode),
-    }))
+    Ok(line.and_then(|item| item.mode))
 }
 
 // Whether the server opens the name as a folder of `here`. A link can lead to another path.
@@ -596,7 +601,13 @@ fn make_folder(client: &mut Client, here: &Listing, name: String) -> Result<()> 
 // (600) would be readable by every account, a script (755) would stop running.
 fn keep_mode(client: &mut Client, listing: &Listing, temporary: &str, mode: u32) -> Result<()> {
     let uploaded = listing.entries.iter().find(|item| item.name == temporary);
-    if uploaded.and_then(|item| item.mode) == Some(mode) {
+    // WHY: the mode of an unlisted file comes from LIST. A server whose MLSD has none (FileZilla Server) is asked in
+    // the same way for the new one: it has no CHMOD, and both files show the same bits there.
+    let shown = match uploaded.and_then(|item| item.mode) {
+        None => own_mode(client, temporary)?,
+        shown => shown,
+    };
+    if shown == Some(mode) {
         return Ok(());
     }
     match client.site(format!("CHMOD {mode:o} {temporary}")) {
@@ -626,8 +637,8 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     .map_err(server_error)
 }
 
-// WHY: most servers on Windows (IIS, FileZilla Server) refuse a rename onto a name that is taken. There the old file
-// steps aside, and it is deleted only after the new one has the name; when that is refused, it gets its name back.
+// WHY: some servers on Windows (IIS) refuse a rename onto a name that is taken. There the old file steps aside, and it
+// is deleted only after the new one has the name; when that is refused, it gets its name back.
 fn rename_over(client: &mut Client, temporary: &str, name: &str) -> Result<()> {
     let refused = match client.rename(temporary, name).map_err(server_error) {
         Err(error) if error != NETWORK => error,
@@ -709,12 +720,21 @@ fn transfer(
     let mut data = Data { source, cut: false };
     let received = partial.receive(&mut data, flow);
     let cut = data.cut;
+    // WHY: a download left early over TLS ends with a goodbye (close_notify). FileZilla Server often answers nothing
+    // after it (41 of 80 tries), and the whole connection was lost 20 s later. A socket that is just cut it answers.
+    if received.is_err() {
+        let _ = data.source.get_ref().get_ref().shutdown(Shutdown::Both);
+    }
     // Closing the data socket also stops an early download. Consume exactly
     // its completion reply. A separate ABOR after EOF leaves an extra reply.
     match data.source.finish() {
         Ok(()) => (),
+        // When the app itself stopped (a cancel, another file, a full disk), its reason counts: every server has its
+        // own number for a closed data socket.
         Err(FtpError::UnexpectedResponse(reply))
-            if received.is_err() && reply.status.code() == 426 => {}
+            if received
+                .as_ref()
+                .is_err_and(|&error| error != NETWORK || reply.status.code() == 426) => {}
         Err(err) => return Err(server_error(err)),
     }
     let partial = received?;

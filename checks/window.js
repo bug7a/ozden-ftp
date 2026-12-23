@@ -118,7 +118,7 @@ SPDX-License-Identifier: Apache-2.0
         pointer(app.remote.table.elem, "pointerup", target);
         while (app.busy) await wait();
         expect(transfers.rows.length === 4 && transfers.rows.every(row => row.state === "Done"), "folder drop");
-        await accept(dropFiles([startFolders.local + "/drop.bin"]), "Upload");
+        await accept(dropFiles([startFolders.local + "/gone.bin", startFolders.local + "/drop.bin"]), "Upload");
         expect(app.remote.table.select("drop.bin"), "external path");
         // Files over the middle of the server pane, as the web view tells it: px of the page, on Windows of the screen.
         const { event, webview } = window.__TAURI__;

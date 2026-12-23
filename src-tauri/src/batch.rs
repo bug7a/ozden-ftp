@@ -159,27 +159,23 @@ fn directory(parent: &Path, name: &str) -> Result<PathBuf> {
     Ok(child)
 }
 
-pub fn dropped(paths: Vec<PathBuf>) -> Result<Vec<Entry>> {
-    paths
-        .into_iter()
-        .map(|path| {
-            if !path.is_absolute() {
-                return Err(INVALID);
-            }
-            let name = leaf(path.file_name().and_then(|n| n.to_str()).ok_or(INVALID)?)?;
-            let meta = path.symlink_metadata().map_err(|_| LOCAL)?;
-            if !meta.is_file() && !meta.is_dir() {
-                return Err(INVALID);
-            }
-            Ok(Entry {
-                name: name.into(),
-                directory: meta.is_dir(),
-                size: meta.len(),
-                modified: meta.modified().map(seconds).unwrap_or_default(),
-                mode: None,
-            })
+// One entry for each path. None: a link or a name that is not supported, skipped as in the lists.
+pub fn dropped(paths: &[PathBuf]) -> Vec<Option<Entry>> {
+    let entry = |path: &PathBuf| {
+        let name = leaf(path.file_name()?.to_str()?).ok()?;
+        let meta = path.symlink_metadata().ok()?;
+        if !path.is_absolute() || !(meta.is_file() || meta.is_dir()) {
+            return None;
+        }
+        Some(Entry {
+            name: name.into(),
+            directory: meta.is_dir(),
+            size: meta.len(),
+            modified: meta.modified().map(seconds).unwrap_or_default(),
+            mode: None,
         })
-        .collect()
+    };
+    paths.iter().map(entry).collect()
 }
 
 fn find<'a>(listing: &'a Listing, name: &str) -> Option<&'a Entry> {

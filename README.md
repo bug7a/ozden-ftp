@@ -60,7 +60,7 @@ folder.
   select every row shown. A selected folder is copied with everything in it, empty folders too. The contents of two
   folders with the same name are merged.
 - Items dropped on the server pane from the file manager of your computer are uploaded after you check the destination
-  and confirm.
+  and confirm. Links among them are skipped and counted.
 - **Transfers** copies the files one after the other. The total grows while new subfolders are read. The speed and the
   time left belong to the file being copied. The arrow button folds the list.
 - When a file with the same name is there, **Skip** is chosen first. You can also **Save as** a new name, **Replace**
@@ -121,10 +121,10 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
   server refuses to replace a file with the standard rename, the atomic replace of OpenSSH is tried where the server
   has it. When the destination can not be replaced, use **Retry** with **Save as**. When the connection is lost or
   the app is closed during an upload, an `ozden-….part` file can stay on the server.
-- Many FTP servers on Windows (IIS, FileZilla Server) do not let a file take a name that is in use. There the old file
-  first gets the name `ozden-….old`, the new one takes its place, and the old one is deleted. For that moment the name
-  is missing on the server. When the server refuses the second step, the old file gets its name back; when the
-  connection is lost exactly there, it stays as `ozden-….old`: give it its name back or upload the file again.
+- Some FTP servers on Windows (IIS) do not let a file take a name that is in use. There the old file first gets the
+  name `ozden-….old`, the new one takes its place, and the old one is deleted. For that moment the name is missing on
+  the server. When the server refuses the second step, the old file gets its name back; when the connection is lost
+  exactly there, it stays as `ozden-….old`: give it its name back or upload the file again.
 - A server can have files it does not list: vsftpd hides the names that begin with a dot (`.htaccess`), and for a
   server on Windows `Index.html` and `index.html` are the same file. The app looks for the name before an upload and
   asks, as for every other file. The question has no date when the server does not tell it.
