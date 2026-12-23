@@ -27,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
 // *** THE SETTINGS
 
 const SITE_CONFIG = {
-    version: "0.3.6",
+    version: "0.3.7",
     // 0: there is no file to download yet, the first buttons go to the demo and to GitHub. 1: the downloads below.
     isReleased: 1,
     demoFolder: "demo/", // here a page that reads the app, on the web the app itself (tools/make-site.sh)
