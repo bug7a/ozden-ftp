@@ -18,6 +18,7 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
      surface, no edge, only its hover is gray), "pill" (round, no edge, a bold text), "outlined" (round, a thicker
      edge with a line at its bottom). For a dark page (the draft _designs/smart-button-dark.htm):
      "ozdenDark" ... "ozden4Dark" (#2E2E2C, a white text and icon, the dark waiting clock).
+     "light" / "dark" (the themes of the kit, the names the other components have): today "ozden2" / "ozden2Dark".
      "minimal" / "minimalDark" (the minimal theme, _designs/minimal-theme.htm): 28 px high, a 13 px text, only a line
      that gets darker under the mouse; the main action takes the tone "ink" / "inkDark"; a delete "minimalDanger" /
      "minimalDangerDark" (the line and the text in the danger color).
@@ -40,6 +41,8 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
 - KEYBOARD AND ACCESSIBILITY: role "button", Tab reaches it, Enter / Space press it (Space when it goes up), a focus
   ring only for the keyboard; a click of the mouse does not take the focus (as the buttons of macOS: Enter and Space
   stay with the page or the field that had them); ariaLabel for a button with only an icon (else labelText is read).
+  The ring takes the first one of style.focus.ringColors that is well seen on the button and on what is behind it (dark
+  on a light button, white on a dark one), so it fits a color of your own too. Your own ring: style.focus.ringColor.
 - setEnabled(0): no click, no hover, out of the Tab order (aria-disabled): a flat light gray button, a faint edge, no
   bottom line, the text and the icon faint gray (the same for every color; chosen on
   experimental/smart-button-bench.htm).
@@ -85,7 +88,7 @@ SPDX-License-Identifier: Apache-2.0
 // Default values:
 const SmartButtonDefaults = {
     key: "0",
-    styleName: "ozden", // the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
+    styleName: "ozden", // the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "light" (ozden2), "dark" (ozden2Dark), "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
     tone: "", // a color of the kit (SmartButton.tones): "white", "cyan", "orange", "yellow", "green", "blue", "cyanDark"..., "ink" / "inkDark" (minimal). "": the gray of the template. setTone()
     width: "auto", // an icon button (labelText: "") is a square
     height: 44, // "auto": as high as its padding and content (an icon on top of a text is "auto")
@@ -151,7 +154,9 @@ const SmartButtonDefaults = {
             time: 5000, // ms: it forgets the question
         },
         focus: {
-            ringColor: "rgba(95, 158, 160, 0.6)", // the ring of the keyboard focus
+            ringColor: "", // the ring of the keyboard focus. "": the first one of ringColors that is well seen
+            ringColors: ["#141414", "#FFFFFF", "#3D7A6B"], // "#rrggbb"; the last one: a light button on a dark page
+            groundColor: "", // "#rrggbb", what is behind the button. "": the color of the boxes it is in
         },
         disabled: {
             color: "#EBEBEA",
@@ -318,7 +323,13 @@ const SmartButton = function (params = {}) {
         setText(box.label, box.labelText);
     };
 
-    // The style on the objects (box, layout, icon, label, focus ring); render() gives the colors of the state.
+    // WHY when the focus comes: only then the button is in its place, with its own color and the page behind it
+    const paintFocusRing = function () {
+        const _f = box.style.focus;
+        box.setFocusRing(_f.ringColor || SmartButton.findRingColor(box.elem, _f));
+    };
+
+    // The style on the objects (box, layout, icon, label); render() gives the colors of the state.
     const applyStyle = function () {
         const _s = box.style;
         box.props(_s.box);
@@ -326,7 +337,7 @@ const SmartButton = function (params = {}) {
         paintPadding();
         if (box.icon) box.icon.props(_s.icon);
         if (box.label) box.label.props(_s.label);
-        box.setFocusRing(_s.focus.ringColor);
+        if (document.activeElement === box.elem) paintFocusRing();
         render();
     };
 
@@ -640,6 +651,8 @@ const SmartButton = function (params = {}) {
         press(event);
     });
 
+    box.on("focus", paintFocusRing);
+
     // KEYBOARD: Enter / Space press it (Space: when the key goes up, like a real button)
     box.on("keydown", function (self, event) {
         if (event.key == "Enter") {
@@ -700,23 +713,72 @@ SmartButton.isReducedMotion = function () {
     return SmartButton.reducedMotionQuery.matches;
 };
 
-// 1: a dark color (the ripple is light on it). A color of the browser: "rgb(r, g, b)" or "rgba(r, g, b, a)".
-// A transparent color is not dark (the page under it shows).
-SmartButton.DARK_LIMIT = 0.45; // the brightness (0 - 1) under it a color is dark
-SmartButton.isDarkColor = function (cssColor) {
+// [r, g, b] (0 - 255) of a color as the browser gives it ("rgb(r, g, b)", "rgba(r, g, b, a)", "color(srgb r g b)") or
+// of "#rrggbb". null: not read (oklch(), lab()...), or more than half transparent (what is under it shows).
+SmartButton.readRgb = function (cssColor) {
     const text = String(cssColor).trim();
+    if (/^#[0-9a-f]{6}$/i.test(text)) return [1, 3, 5].map(function (at) { return parseInt(text.slice(at, at + 2), 16); });
     const isSrgb = /^color\(srgb\s/.test(text);
-    if (!isSrgb && !/^rgba?\(/.test(text)) return 0; // WHY: oklch(), lab()... are not read (0: not dark)
+    if (!isSrgb && !/^rgba?\(/.test(text)) return null;
+    const parts = (isSrgb ? text.slice(11) : text).match(/[\d.]+/g);
+    if (!parts || parts.length < 3) return null;
+    const alpha = (parts.length > 3) ? parseFloat(parts[3]) : 1;
+    if (alpha < 0.5) return null;
     // WHY the scale: color-mix() (Alpha(), UI.alpha) is computed as color(srgb 0.95 0.95 0.95 / 0.9), channels 0 - 1
     const channelScale = isSrgb ? 255 : 1;
-    const parts = (isSrgb ? text.slice(11) : text).match(/[\d.]+/g);
-    if (!parts || parts.length < 3) return 0;
-    const alpha = (parts.length > 3) ? parseFloat(parts[3]) : 1;
-    if (alpha < 0.5) return 0;
-    for (let i = 0; i < 3; i++) parts[i] = parseFloat(parts[i]) * channelScale;
+    return parts.slice(0, 3).map(function (part) { return parseFloat(part) * channelScale; });
+};
+
+// 1: a dark color (the ripple is light on it). A color that is not read, or a transparent one, is not dark.
+SmartButton.DARK_LIMIT = 0.45; // the brightness (0 - 1) under it a color is dark
+SmartButton.isDarkColor = function (cssColor) {
+    const rgb = SmartButton.readRgb(cssColor);
+    if (!rgb) return 0;
     // WHY these weights: the eye sees green brighter than red, and red brighter than blue
-    const brightness = (0.299 * parts[0] + 0.587 * parts[1] + 0.114 * parts[2]) / 255;
+    const brightness = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
     return (brightness < SmartButton.DARK_LIMIT) ? 1 : 0;
+};
+
+// *** THE RING OF THE KEYBOARD FOCUS
+
+// The contrast of two [r, g, b] as WCAG counts it (1: the same ... 21: black and white)
+SmartButton.contrast = function (rgb, otherRgb) {
+    const toLinear = function (channel) {
+        const part = channel / 255;
+        return (part <= 0.04045) ? part / 12.92 : Math.pow((part + 0.055) / 1.055, 2.4);
+    };
+    const luminanceOf = function (color) {
+        return 0.2126 * toLinear(color[0]) + 0.7152 * toLinear(color[1]) + 0.0722 * toLinear(color[2]);
+    };
+    const first = luminanceOf(rgb);
+    const second = luminanceOf(otherRgb);
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+};
+
+// The color that is seen at an element: its own, or the first one behind it that is not transparent
+SmartButton.readSeenColor = function (elem) {
+    for (let current = elem; current; current = current.parentElement) {
+        const rgb = SmartButton.readRgb(getComputedStyle(current).backgroundColor);
+        if (rgb) return rgb;
+    }
+    return [255, 255, 255]; // the page of the browser
+};
+
+// The first one of focus.ringColors that is well seen on the button and on what is behind it, else the best one.
+// WHY both: the ring is at the edge of the button, so a dark ring on a white button of a dark page only looked like a
+//     smaller button.
+SmartButton.RING_CONTRAST = 3; // enough for a line (WCAG)
+SmartButton.findRingColor = function (elem, focus) {
+    const ground = SmartButton.readRgb(focus.groundColor) || SmartButton.readSeenColor(elem.parentElement);
+    const face = SmartButton.readRgb(getComputedStyle(elem).backgroundColor) || ground;
+    const weakerContrast = function (color) {
+        const rgb = SmartButton.readRgb(color) || face; // WHY face: a color that is not read is never the best one
+        return Math.min(SmartButton.contrast(rgb, face), SmartButton.contrast(rgb, ground));
+    };
+    const wellSeenColor = focus.ringColors.find(function (color) { return weakerContrast(color) >= SmartButton.RING_CONTRAST; });
+    return wellSeenColor || focus.ringColors.reduce(function (best, color) {
+        return (weakerContrast(color) > weakerContrast(best)) ? color : best;
+    });
 };
 
 // The turns of the clock and the dots (once for the page). Nothing moves with reduced motion.
@@ -766,15 +828,17 @@ SmartButton.styles = {
 // WHY 0.2 / 0.12 (0.35 / 0.2 were too bright on a dark page; a white edge on a dark page is
 //     much stronger than the same black on a light one): still twice the faint edge of ozden3Dark (0.1).
 SmartButton.DARK_EDGE = White(0.2);
+// WHY given: the dark card of a page is often a box beside the button, not the one it is in
+SmartButton.DARK_GROUND = "#1A1A19";
 SmartButton.DARK_BOTTOM_LINE = "inset 0 -2px 0 " + White(0.12);
 // boxKeys: only the keys of the box that differ from ozdenDark (as the light templates from ozden)
 SmartButton.createDarkTemplate = function (boxKeys, hoverColor = "#383835") {
     return {
         box: Object.assign({ color: "#2E2E2C", borderColor: SmartButton.DARK_EDGE, boxShadow: SmartButton.DARK_BOTTOM_LINE }, boxKeys),
         hover: { color: hoverColor },
+        focus: { groundColor: SmartButton.DARK_GROUND },
         label: { textColor: White(0.85) },
         icon: { opacity: 0.85, filter: SmartButton.WHITE_ICON },
-        focus: { ringColor: "rgba(101, 162, 147, 0.75)" },
         disabled: { color: "#232322", borderColor: White(0.06), textColor: White(0.28), iconOpacity: 0.25 },
         press: { brightness: 0.88 },
         waiting: { clock: "ozdenDark", dots: { color: "#F1C74A" } },
@@ -785,10 +849,17 @@ SmartButton.styles.ozden2Dark = SmartButton.createDarkTemplate({ boxShadow: "non
 SmartButton.styles.ozden3Dark = SmartButton.createDarkTemplate({ borderColor: White(0.1), boxShadow: "none" }); // a faint edge: the 0.1 of ozden3 in white
 SmartButton.styles.ozden4Dark = SmartButton.createDarkTemplate({ color: White(0), border: 0, borderColor: "transparent", boxShadow: "none" }, White(0.08)); // a ghost
 
+// THE LIGHT AND DARK THEMES of the kit, under the names the other components have: today ozden2 and ozden2Dark.
+// WHY names of their own: a page that says "light" follows the theme when it changes, "ozden2" keeps this look.
+SmartButton.styles.light = SmartButton.styles.ozden2;
+SmartButton.styles.dark = SmartButton.styles.ozden2Dark;
+
 // THE MINIMAL TEMPLATES (the draft _designs/minimal-theme.htm): small (28 px, a 13 px text, a 14 px icon) and made of
 // lines: no fill, the edge gets darker under the mouse, a blue focus ring, a ring that waits. The main action takes the
 // tone "ink" (inkDark on a dark page): the only filled button of the theme.
 SmartButton.MINIMAL_DANGER = "#C24A36"; // the ask of the minimal templates (on light and dark windows: a white text)
+// After the ring of the template: the two blues of the theme, then the others (a main action in a blue of the page)
+SmartButton.MINIMAL_RINGS = ["#3D8BD9", "#7FB6DE"].concat(SmartButtonDefaults.style.focus.ringColors);
 SmartButton.createMinimalTemplate = function (colors) {
     const danger = SmartButton.MINIMAL_DANGER;
     return {
@@ -799,8 +870,12 @@ SmartButton.createMinimalTemplate = function (colors) {
             label: { fontSize: 13, textColor: colors.text },
             box: { color: "transparent", border: 1, borderColor: colors.line, round: 4, boxShadow: "none" },
             hover: { color: "transparent", borderColor: colors.lineHover },
-            focus: { ringColor: colors.focus },
-            disabled: { color: "transparent", borderColor: colors.disabledLine, textColor: colors.disabledText, iconOpacity: 0.4 },
+            focus: { ringColors: [colors.focus].concat(SmartButton.MINIMAL_RINGS), groundColor: colors.ground || "" },
+            // iconFilter: the one of the template, not of a tone (ink turns the icon white: on no fill it was not seen)
+            disabled: {
+                color: "transparent", borderColor: colors.disabledLine, textColor: colors.disabledText, iconOpacity: 0.4,
+                iconFilter: colors.iconFilter,
+            },
             press: { scale: 0.97, brightness: 1 },
             waiting: { clock: colors.clock, contentOpacity: 0.12, clockSize: 16, space: 6 },
             ask: {
@@ -815,7 +890,7 @@ SmartButton.styles.minimal = SmartButton.createMinimalTemplate({
     disabledLine: Black(0.08), disabledText: Black(0.34), iconFilter: "none", clock: "minimal",
 });
 SmartButton.styles.minimalDark = SmartButton.createMinimalTemplate({
-    text: White(0.88), line: White(0.18), lineHover: White(0.42), focus: "#7FB6DE",
+    text: White(0.88), line: White(0.18), lineHover: White(0.42), focus: "#7FB6DE", ground: SmartButton.DARK_GROUND,
     disabledLine: White(0.07), disabledText: White(0.35), iconFilter: SmartButton.WHITE_ICON, clock: "minimalDark",
 });
 // A delete in the minimal theme: the line and the text in the danger color (the line half of it, all of it under the
@@ -825,7 +900,7 @@ SmartButton.styles.minimalDanger = SmartButton.createMinimalTemplate({
     disabledLine: Black(0.08), disabledText: Black(0.34), iconFilter: "none", clock: "minimal",
 });
 SmartButton.styles.minimalDangerDark = SmartButton.createMinimalTemplate({
-    text: "#FF9F93", line: "rgba(255, 159, 147, 0.5)", lineHover: "#FF9F93", focus: "#7FB6DE",
+    text: "#FF9F93", line: "rgba(255, 159, 147, 0.5)", lineHover: "#FF9F93", focus: "#7FB6DE", ground: SmartButton.DARK_GROUND,
     disabledLine: White(0.07), disabledText: White(0.35), iconFilter: "none", clock: "minimalDark",
 });
 
