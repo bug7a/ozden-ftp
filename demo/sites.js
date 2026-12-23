@@ -14,6 +14,9 @@ SPDX-License-Identifier: Apache-2.0
 
 "use strict";
 
+// The longest name of a site or a bookmark that is saved (clean() of src-tauri/src/sites.rs)
+const MAX_NAME_LENGTH = 100;
+
 const sites = { list: [], selected: null, active: null, key: "" };
 
 function siteBar() {
@@ -145,7 +148,7 @@ function profileDialog(site, target) {
             messageText: reset ? tx("Changing this connection clears its bookmarks and saved password.") :
                 target.protocol.toUpperCase() + " · " + target.user + "@" + target.host + " · " + target.port,
             fields: [{ key: "name", titleText: tx("Site name"), value: site?.name || target.host,
-                validate: name => name.trim() ? "" : tx("Choose a unique name.") }],
+                maxLength: MAX_NAME_LENGTH, validate: name => name.trim() ? "" : tx("Choose a unique name.") }],
             content: function () {
                 if (canKeep) {
                     remember = CheckBox({ styleName, labelText: tx("Store password in the system keyring"),
@@ -210,7 +213,7 @@ async function visit(pair) {
 function addBookmark() {
     return work(async () => {
         const name = await Dialog.prompt({ styleName, titleText: tx("Bookmark both folders"),
-            messageText: app.local.path + "\n" + app.remote.path, fieldText: tx("Name"),
+            messageText: app.local.path + "\n" + app.remote.path, fieldText: tx("Name"), maxLength: MAX_NAME_LENGTH,
             confirmText: tx("Save"), cancelText: tx("Cancel") });
         if (!name) return tx("Canceled");
         await siteAction({ action: "bookmark", id: sites.active, name, pair: currentFolders() });

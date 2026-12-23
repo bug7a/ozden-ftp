@@ -171,10 +171,13 @@ const Tooltip = function(params = {}) {
         return box.trigger == "click";
     };
 
-    removeMouseOver = box.target.on("mouseover", function() {
+    removeMouseOver = box.target.on("mouseover", function(self, event) {
         if (isClick() || window.lblHint) return;
         window.lblHint = Tooltip.createBubble(box.hintText, getLook(), box.content);
         window.lblHint.owner = box;
+        // WHY here too: a target that comes under a mouse that stands still (a dialog closes, the window grows) gets no
+        // mousemove, and the bubble stayed in the corner of the page
+        refreshPosition(event);
     });
 
     removeMouseMove = box.target.on("mousemove", function(self, event) {

@@ -161,19 +161,24 @@ function attachDrag(pane, destination) {
 function dropFiles(paths) {
     if (!paths.length || !app.connected || app.busy) return;
     return work(async () => {
-        const entries = await execute({ kind: "dropped", paths });
+        const found = await execute({ kind: "dropped", paths });
+        const entries = found.filter(Boolean);
+        const skipped = found.length - entries.length;
+        if (!entries.length) throw new Error("Links and unsupported names can not be uploaded.");
+        let count = entries.length + " " + tx("items");
+        if (skipped) count += " · " + skipped + " " + tx("skipped");
         const accepted = await Dialog.confirm({ styleName, titleText: tx("Upload dropped items?"),
-            messageText: entries.length + " " + tx("items") + " → " + app.host.getValue() + " · " + app.remote.path,
+            messageText: count + " → " + app.host.getValue() + " · " + app.remote.path,
             confirmText: tx("Upload"), cancelText: tx("Cancel") });
         if (!accepted) return tx("Canceled");
-        return startQueue(entries, true, paths);
+        return startQueue(entries, true, paths.filter((path, index) => found[index]));
     });
 }
 
 // WHY: macOS and Linux give the place of a drop in the px of the page, Windows in the px of the screen. Tauri
 // calls both "physical".
 function dropPoint(position) {
-    const scale = navigator.userAgent.includes("Windows") ? devicePixelRatio : 1;
+    const scale = navigator.platform.startsWith("Win") ? devicePixelRatio : 1;
     return [position.x / scale, position.y / scale];
 }
 
