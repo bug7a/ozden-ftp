@@ -61,6 +61,10 @@ fn local_files() {
         .iter()
         .any(|entry| entry.name == "Index.html"));
     assert_eq!(rename("Index.html", "other.html"), Err(EXISTS));
+    // A name the disk can not have is not a name that is taken.
+    assert_eq!(rename("Index.html", &"x".repeat(300)), Err(INVALID));
+    #[cfg(windows)]
+    assert_eq!(rename("Index.html", "what?.html"), Err(INVALID));
 }
 
 #[test]
@@ -214,6 +218,7 @@ fn round_trip() {
     let mut remote = crate::Remote::Ftp(Box::new(client));
     check_dates(&mut remote);
     exercise(&mut remote);
+    other_case(&mut remote, "/anycase");
     closed_port(&mut remote);
     unclear_names(&mut remote);
     abrupt_end(&mut remote, certificate.is_some());
@@ -494,7 +499,8 @@ fn ssh_transfer() {
         "Login failed. Check the username and password."
     );
     fixed_modes(&mut remote);
-    other_case(&mut remote);
+    deep_files(&mut remote);
+    other_case(&mut remote, "/");
     target.key = String::new();
     known_keys(&target, &hash);
 }
@@ -521,14 +527,15 @@ fn fixed_modes(remote: &mut Remote) {
 }
 
 // The disk of a server on Windows finds "Page.html" as "page.html" too, but its listing has only the first name.
-fn other_case(remote: &mut Remote) {
+fn other_case(remote: &mut Remote, place: &str) {
     if !cfg!(windows) {
         return;
     }
     let root = tempfile::tempdir().unwrap();
     let local = root.path();
-    remote.browse("/").unwrap();
+    remote.browse(place).unwrap();
     fs::create_dir(local.join("Case")).unwrap();
+    fs::write(local.join("Case/inside.txt"), b"inside").unwrap();
     fs::write(local.join("Page.html"), b"first").unwrap();
     let mut folder = task("Case", true);
     folder.directory = true;
@@ -536,6 +543,11 @@ fn other_case(remote: &mut Remote) {
     run(remote, local, &task("Page.html", true)).unwrap();
     folder.name = "case".into();
     run(remote, local, &folder).unwrap();
+    let mut inside = task("inside.txt", true);
+    inside.parents = vec!["case".into()];
+    run(remote, local, &inside).unwrap();
+    assert_eq!(remote.browse("Case").unwrap().entries.len(), 1);
+    remote.browse(place).unwrap();
     let mut file = task("page.html", true);
     assert!(matches!(
         run(remote, local, &file),
@@ -543,6 +555,42 @@ fn other_case(remote: &mut Remote) {
     ));
     file.policy = Policy::Replace;
     run(remote, local, &file).unwrap();
+    // The letters of a name can change. The name of another file is still taken, in any letters.
+    let names = remote.browse("").unwrap().entries;
+    let page = names.iter().find(|entry| !entry.directory).unwrap();
+    let mut rename = |name: &str, to: &str| {
+        let edit = Edit::Rename {
+            name: name.into(),
+            to: to.into(),
+        };
+        match remote {
+            Remote::Ftp(client) => edit_remote(client, edit)?,
+            Remote::Sftp(client) => client.edit(edit)?,
+        }
+        let names = remote.browse("").unwrap().entries;
+        Ok(names.iter().any(|entry| entry.name == to))
+    };
+    assert_eq!(rename(&page.name, "PAGE.html"), Ok(true));
+    assert_eq!(rename("Case", "CASE"), Ok(true));
+    assert_eq!(rename("CASE", "PAGE.html"), Err(EXISTS));
+    assert_eq!(rename("CASE", "page.html"), Err(EXISTS));
+    remote.browse("/").unwrap();
+}
+
+// Files deep in a folder. checks/sftp.py looks which folders were listed for them.
+fn deep_files(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    remote.browse("/").unwrap();
+    fs::create_dir_all(local.join("deep/one/two")).unwrap();
+    fs::write(local.join("deep/one/two/new.txt"), b"new").unwrap();
+    let mut file = task("new.txt", true);
+    file.parents = ["deep", "one", "two"].map(String::from).to_vec();
+    run(remote, local, &file).unwrap();
+    file.upload = false;
+    file.policy = Policy::Replace;
+    run(remote, local, &file).unwrap();
+    assert_eq!(remote.browse("").unwrap().path, "/");
 }
 
 // The server has an RSA, an ECDSA and an Ed25519 key, and shows the last one unless another type is asked for.

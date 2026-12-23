@@ -53,6 +53,7 @@ async def check():
     class TestFiles(asyncssh.SFTPServer):
         # Windows keeps no permission bits, so the server remembers the ones it is given.
         modes = {b"/fixed/private.txt": 0o600}
+        listed = []
 
         def with_mode(self, attrs, path):
             if os.name == "nt" and path in self.modes:
@@ -63,6 +64,7 @@ async def check():
             return self.with_mode(asyncssh.SFTPAttrs.from_local(super().lstat(path)), path)
 
         async def scandir(self, path):
+            self.listed.append(path)
             async for item in super().scandir(path):
                 self.with_mode(item.attrs, path.rstrip(b"/") + b"/" + item.filename)
                 yield item
@@ -102,6 +104,7 @@ async def check():
         for folder in ("full", "cut"):
             (root / "server" / folder).mkdir(parents=True)
             (root / "server" / folder / "source.bin").write_bytes(bytes(600_001))
+        (root / "server/deep/one/two").mkdir(parents=True)
         (root / "server/fixed").mkdir()
         (root / "server/fixed/page.html").write_bytes(b"old")
         (root / "server/fixed/page.html").chmod(0o644)
@@ -129,6 +132,9 @@ async def check():
                 assert (fixed / "page.html").read_bytes() == b"new"
                 assert (fixed / "private.txt").read_bytes() == b"old"
                 assert sorted(path.name for path in fixed.iterdir()) == ["page.html", "private.txt"]
+                # A file deep in the tree lists only its own folder: every other one costs time on a far server.
+                assert (root / "server/deep/one/two/new.txt").read_bytes() == b"new"
+                assert [path for path in TestFiles.listed if b"deep" in path] == [b"/deep/one/two"] * 2
             finally:
                 if proc.returncode is None:
                     proc.terminate()

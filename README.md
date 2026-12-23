@@ -127,7 +127,8 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
   exactly there, it stays as `ozden-….old`: give it its name back or upload the file again.
 - A server can have files it does not list: vsftpd hides the names that begin with a dot (`.htaccess`), and for a
   server on Windows `Index.html` and `index.html` are the same file. The app looks for the name before an upload and
-  asks, as for every other file. The question has no date when the server does not tell it.
+  asks, as for every other file. The question has no date when the server does not tell it. On such a server a folder
+  `images` goes into the `Images` that is there, and a rename can change only the letter case.
 - An uploaded file or folder gets its name with whole letters: a Mac can save "ü" as two ("u" and its mark), which is
   another name for a server. When the server already has the name in the other spelling, that one is used.
 - A replaced file keeps its permissions (Ex: 600 or 755). On FTP and FTPS, when the server shows them in its listing,
@@ -183,15 +184,16 @@ PYTHONPATH=.checks/ssh python3 checks/sftp.py
 
 The first Python check tries folders, conflicts, a cancel, the end of an interrupted download, names in two spellings,
 names and lines that can not be read, a closed data port, a data connection that ends without the TLS message, a server
-that refuses to replace a file and one that does not list `.htaccess` on FTP and FTPS. The second one tries a multiple
+that refuses to replace a file, one that ignores letter case and one that does not list `.htaccess` on FTP and FTPS. The second one tries a multiple
 selection, the queue, a retry, a drop from the desktop and transfers both ways in the real Tauri window; the window
 closes at the end. Only the temporary Rust test connection trusts the test certificate: the certificate store of the
 system is not changed.
 
 The SFTP check copies files on a temporary server with a password and with a key file protected by a passphrase. It
 checks that an existing destination is replaced, that the first contents stay when the server refuses the change, that
-a refused write (a full disk) is told apart from a lost connection, and that a trusted key is found among the RSA, ECDSA
-and Ed25519 keys of a server, while a changed key waits for an answer.
+a refused write (a full disk) is told apart from a lost connection, that a file deep in the folders lists only its own
+folder, and that a trusted key is found among the RSA, ECDSA and Ed25519 keys of a server, while a changed key waits for
+an answer.
 All of them run on Windows too. When `openssl` does not find its settings there (the one of Strawberry Perl), set
 `OPENSSL_CONF` to the `openssl.cnf` of Git (`C:\Program Files\Git\usr\ssl\openssl.cnf`).
 The optional `cargo test --locked keyring_round_trip -- --ignored` makes one random test entry in the keyring of the

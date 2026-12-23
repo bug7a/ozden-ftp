@@ -481,16 +481,37 @@ fn local_target(path: &Path, replace: bool) -> Result<()> {
     match path.symlink_metadata() {
         Ok(meta) if !meta.is_file() => Err(EXISTS),
         Ok(_) if !replace => Err(CONFLICT),
-        Err(err) if err.kind() != io::ErrorKind::NotFound => Err(LOCAL),
+        Err(err) if err.kind() != io::ErrorKind::NotFound => Err(local_error(&err)),
         _ => Ok(()),
+    }
+}
+
+fn local_error(error: &io::Error) -> &'static str {
+    match error.kind() {
+        io::ErrorKind::AlreadyExists => EXISTS,
+        io::ErrorKind::DirectoryNotEmpty => "The folder is not empty.",
+        io::ErrorKind::InvalidFilename => INVALID,
+        _ => LOCAL,
+    }
+}
+
+// A rename has no question about the file that is there: its name is taken.
+fn taken(error: &'static str) -> &'static str {
+    if error == CONFLICT {
+        EXISTS
+    } else {
+        error
     }
 }
 
 // A disk that ignores case (macOS, Windows) finds the file itself under its new spelling:
 // "index.html" to "Index.html" is a rename, not another item with that name.
+fn other_case(name: &str, to: &str) -> bool {
+    name != to && name.to_lowercase() == to.to_lowercase()
+}
+
 fn case_only(folder: &Path, name: &str, to: &str) -> bool {
-    name != to
-        && name.to_lowercase() == to.to_lowercase()
+    other_case(name, to)
         && fs::read_dir(folder)
             .is_ok_and(|mut items| !items.any(|item| item.is_ok_and(|item| item.file_name() == to)))
 }
@@ -501,7 +522,7 @@ pub fn edit_local(path: &Path, edit: Edit) -> Result<()> {
         Edit::Rename { name, to } => {
             let destination = path.join(leaf(&to)?);
             if !case_only(path, leaf(&name)?, &to) {
-                local_target(&destination, false).map_err(|_| EXISTS)?;
+                local_target(&destination, false).map_err(taken)?;
             }
             fs::rename(path.join(&name), destination)
         }
@@ -514,11 +535,7 @@ pub fn edit_local(path: &Path, edit: Edit) -> Result<()> {
             }
         }
     }
-    .map_err(|error| match error.kind() {
-        io::ErrorKind::AlreadyExists => EXISTS,
-        io::ErrorKind::DirectoryNotEmpty => "The folder is not empty.",
-        _ => LOCAL,
-    })
+    .map_err(|error| local_error(&error))
 }
 
 // The file of the listing that an upload replaces. None: the listing does not have the name.
@@ -621,8 +638,13 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     match edit {
         Edit::Create { name } => client.mkdir(leaf(&name)?),
         Edit::Rename { name, to } => {
-            if let Err(error) = check_target(client, leaf(&to)?, false) {
-                return Err(if error == CONFLICT { EXISTS } else { error });
+            let here = entries(client)?;
+            check_listed(&here, leaf(&to)?, false).map_err(taken)?;
+            // SIZE finds a file that is not listed. On a server that ignores case it is the file itself.
+            let itself =
+                other_case(&name, &to) && here.entries.iter().any(|item| item.name == name);
+            if !itself && client.size(&to).is_ok() {
+                return Err(EXISTS);
             }
             client.rename(leaf(&name)?, &to)
         }

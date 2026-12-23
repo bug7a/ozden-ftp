@@ -31,6 +31,10 @@ pub struct Ssh {
     cwd: PathBuf,
 }
 
+fn text(path: &Path) -> Result<String> {
+    Ok(path.to_str().ok_or(REMOTE)?.replace('\\', "/"))
+}
+
 fn error(err: ssh2::Error) -> &'static str {
     match err.code() {
         ErrorCode::SFTP(6 | 7) | ErrorCode::Session(_) => NETWORK,
@@ -164,8 +168,32 @@ impl Ssh {
             other => self.cwd.join(leaf(other)?),
         };
         let cwd = self.channel.realpath(&path).map_err(error)?;
+        self.list(cwd)
+    }
+
+    pub(super) fn folder(&self) -> Result<String> {
+        text(&self.cwd)
+    }
+
+    // Only this app knows the current folder of an SFTP session: the server is not asked.
+    pub(super) fn return_to(&mut self, folder: &str) {
+        self.cwd = PathBuf::from(folder);
+    }
+
+    // The folder of a transfer. Its path may have other letters than on a disk that ignores case; a link on the way
+    // leads to another path, and nothing is copied there.
+    pub(super) fn enter(&mut self, path: &str) -> Result<Listing> {
+        let cwd = self.channel.realpath(Path::new(path)).map_err(error)?;
+        let plain = |path: &str| batch::composed(path).to_lowercase();
+        if plain(&text(&cwd)?) != plain(path) {
+            return Err(REMOTE);
+        }
+        self.list(cwd)
+    }
+
+    fn list(&mut self, cwd: PathBuf) -> Result<Listing> {
         let mut listing = Listing {
-            path: cwd.to_str().ok_or(REMOTE)?.replace('\\', "/"),
+            path: text(&cwd)?,
             ..Listing::default()
         };
         for (path, meta) in self.channel.readdir(&cwd).map_err(error)? {
@@ -228,6 +256,14 @@ impl Ssh {
         }))
     }
 
+    // Whether the folder shows exactly this name, whatever it is.
+    fn has(&self, name: &str) -> Result<bool> {
+        let items = self.channel.readdir(&self.cwd).map_err(error)?;
+        Ok(items
+            .iter()
+            .any(|(path, _)| path.file_name().is_some_and(|item| item == name)))
+    }
+
     pub(super) fn make_folder(&self, name: String) -> Result<()> {
         let path = self.cwd.join(leaf(&name)?);
         self.edit(Edit::Create { name }).or_else(|error| {
@@ -244,19 +280,21 @@ impl Ssh {
         match edit {
             Edit::Create { name } => self.channel.mkdir(&self.cwd.join(leaf(&name)?), 0o755),
             Edit::Rename { name, to } => {
+                let source = self.cwd.join(leaf(&name)?);
                 let destination = self.cwd.join(leaf(&to)?);
-                self.destination(&destination, false).map_err(|err| {
-                    if err == CONFLICT {
-                        EXISTS
-                    } else {
-                        err
+                let itself = other_case(&name, &to) && !self.has(&to)?;
+                if !itself {
+                    self.destination(&destination, false).map_err(taken)?;
+                }
+                let flags = Some(RenameFlags::empty());
+                match self.channel.rename(&source, &destination, flags) {
+                    // A server that never replaces finds the file itself under its new spelling, and refuses.
+                    Err(err) if itself && matches!(err.code(), ErrorCode::SFTP(4 | 8 | 11)) => {
+                        return replace::atomic(&self.session, &source, &destination, || Ok(()))
+                            .map_err(|err| if err == NETWORK { err } else { REMOTE });
                     }
-                })?;
-                self.channel.rename(
-                    &self.cwd.join(leaf(&name)?),
-                    &destination,
-                    Some(RenameFlags::empty()),
-                )
+                    result => result,
+                }
             }
             Edit::Delete { name, directory } => {
                 let item = self.cwd.join(leaf(&name)?);
@@ -361,7 +399,7 @@ impl Ssh {
             match self.channel.rename(&temporary, &remote, Some(flags)) {
                 Ok(()) => (),
                 Err(err) if replace && matches!(err.code(), ErrorCode::SFTP(4 | 8 | 11)) => {
-                    replace::atomic(&self.session, &temporary, &remote, flow)?;
+                    replace::atomic(&self.session, &temporary, &remote, || flow.check())?;
                 }
                 Err(err) => return Err(error(err)),
             }

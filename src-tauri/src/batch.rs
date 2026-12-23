@@ -184,7 +184,7 @@ fn find<'a>(listing: &'a Listing, name: &str) -> Option<&'a Entry> {
 
 // An app of the Mac saves "ü" as two letters ("u" and its mark). It looks the same, but for the disk of a server it
 // is another name: the file there is not replaced, and a link typed on a page does not find the new one.
-fn composed(name: &str) -> String {
+pub(super) fn composed(name: &str) -> String {
     const NFC: ComposingNormalizerBorrowed = ComposingNormalizerBorrowed::new_nfc();
     NFC.normalize(name).into_owned()
 }
@@ -202,30 +202,41 @@ pub(super) fn server_name(here: &Listing, name: &str) -> String {
 }
 
 impl Remote {
-    // A file deep in a folder on FTP: one CWD and one listing, not a listing of every
-    // folder on the way (each one is a data connection and a few commands).
+    // The folder of a file deep in the tree is entered at once, with one listing. WHY: every folder on the way costs a
+    // few answers of the server, and that for each file (SFTP, five folders down, 62 ms away: 2.6 s for a file, now
+    // 0.75 s).
     fn enter(&mut self, root: &str, parents: &[String]) -> Result<Listing> {
-        let Remote::Ftp(client) = self else {
-            return Err(REMOTE);
-        };
         let mut path = root.trim_end_matches('/').to_owned();
         for part in parents {
             path.push('/');
             path.push_str(leaf(part)?);
         }
-        client.cwd(&path).map_err(server_error)?;
-        super::entries(client)
+        match self {
+            Remote::Ftp(client) => {
+                client.cwd(&path).map_err(server_error)?;
+                super::entries(client)
+            }
+            Remote::Sftp(client) => client.enter(&path),
+        }
+    }
+
+    fn folder(&mut self) -> Result<String> {
+        match self {
+            Remote::Ftp(client) => client.pwd().map_err(server_error),
+            Remote::Sftp(client) => client.folder(),
+        }
     }
 
     fn restore(&mut self, root: &str) -> Result<()> {
-        let path = match self {
-            Remote::Ftp(client) => {
-                client.cwd(root).map_err(|_| NETWORK)?;
-                client.pwd().map_err(|_| NETWORK)?
+        let client = match self {
+            Remote::Ftp(client) => client,
+            Remote::Sftp(client) => {
+                client.return_to(root);
+                return Ok(());
             }
-            Remote::Sftp(_) => self.browse(root).map_err(|_| NETWORK)?.path,
         };
-        if path != root {
+        client.cwd(root).map_err(|_| NETWORK)?;
+        if client.pwd().map_err(|_| NETWORK)? != root {
             return Err(NETWORK);
         }
         Ok(())
@@ -312,7 +323,7 @@ impl Job {
         Ok(local)
     }
 
-    // `here` is the listing of `root`; None: FTP enters the deepest folder at once.
+    // `here` is the listing of `root`; None: the deepest folder is entered at once.
     fn perform(
         &self,
         local: &Path,
@@ -323,7 +334,7 @@ impl Job {
     ) -> Result<Outcome> {
         flow.check()?;
         let mut here = match here {
-            Some(here) => self.walk(remote, here, flow)?,
+            Some(here) => here,
             None if self.upload && !self.parents.iter().all(|part| part.is_ascii()) => {
                 let usual: Vec<_> = self.parents.iter().map(|part| composed(part)).collect();
                 match remote.enter(root, &usual) {
@@ -422,14 +433,11 @@ impl Job {
             return Err("Folder tree is too deep.");
         }
         let local = self.local_parent(current)?;
-        let (root, here) = match remote {
-            Remote::Ftp(client) if !self.parents.is_empty() => {
-                (client.pwd().map_err(server_error)?, None)
-            }
-            _ => {
-                let here = remote.browse("")?;
-                (here.path.clone(), Some(here))
-            }
+        let (root, here) = if self.parents.is_empty() {
+            let here = remote.browse("")?;
+            (here.path.clone(), Some(here))
+        } else {
+            (remote.folder()?, None)
         };
         let moves = !self.parents.is_empty() || (self.directory && !self.upload);
         if moves && (!root.starts_with('/') || !valid(&root)) {

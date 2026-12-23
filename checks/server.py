@@ -50,6 +50,7 @@ def check(secure, window=False):
                 path.write_bytes(b"old")
             (root / "data/hidden/.link").symlink_to(root / "data/timeline.txt")
 
+        (root / "data" / "anycase").mkdir()
         (root / "data" / "mixed").mkdir()
         (root / "data" / "abrupt").mkdir()
         for name in ("source.bin", "nosize.bin"):
@@ -67,7 +68,7 @@ def check(secure, window=False):
         closed = socket.socket()
         closed.bind(("127.0.0.1", 0))
 
-        # The disk of a Mac opens a name in any spelling. On a Linux server a name is its bytes.
+        # The disk of a Mac opens a name in any spelling. On a Linux server a name is its bytes ("anycase": as on Windows).
         class ExactFiles(AbstractedFS):
             # Windows keeps no permission bits, so the server remembers the ones it is given.
             modes = {}
@@ -103,6 +104,8 @@ def check(secure, window=False):
 
             def validpath(self, path):
                 path = Path(path)
+                if root / "data/anycase" in path.parents:
+                    return super().validpath(str(path))
                 return super().validpath(str(path)) and not any(
                     os.path.lexists(part) and part.name not in os.listdir(part.parent)
                     for part in (path, *path.parents) if root / "data" in part.parents)

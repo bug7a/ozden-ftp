@@ -63,7 +63,12 @@ fn supported(reply: &[u8]) -> bool {
 
 // ssh2's standard v3 rename cannot send the overwrite flag. Use a fresh
 // subsystem on the same authenticated session so its packet IDs are isolated.
-pub(super) fn atomic(session: &Session, from: &Path, to: &Path, flow: &Flow<'_>) -> Result<()> {
+pub(super) fn atomic(
+    session: &Session,
+    from: &Path,
+    to: &Path,
+    check: impl Fn() -> Result<()>,
+) -> Result<()> {
     let mut channel = session.channel_session().map_err(|_| UNAVAILABLE)?;
     channel.subsystem("sftp").map_err(|_| UNAVAILABLE)?;
     if !supported(&exchange(&mut channel, &INIT_V3)?) {
@@ -77,7 +82,7 @@ pub(super) fn atomic(session: &Session, from: &Path, to: &Path, flow: &Flow<'_>)
         request.extend_from_slice(&length.to_be_bytes());
         request.extend_from_slice(value);
     }
-    flow.check()?;
+    check()?;
     let reply = exchange(&mut channel, &request)?;
     let _ = channel.close();
     match reply
