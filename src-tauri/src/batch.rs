@@ -267,13 +267,10 @@ impl Job {
             match find(&here, &name) {
                 Some(item) if !item.directory => return Err(EXISTS),
                 Some(_) => (),
-                None => {
-                    let create = Edit::Create { name };
-                    match remote {
-                        Remote::Ftp(client) => edit_remote(client, create)?,
-                        Remote::Sftp(client) => client.edit(create)?,
-                    }
-                }
+                None => match remote {
+                    Remote::Ftp(client) => make_folder(client, &here, name)?,
+                    Remote::Sftp(client) => client.make_folder(name)?,
+                },
             }
             children
         } else {
@@ -329,7 +326,7 @@ impl Job {
         flow: &mut Flow<'_>,
     ) -> Result<Outcome> {
         flow.check()?;
-        let here = match here {
+        let mut here = match here {
             Some(here) => self.walk(remote, here, flow)?,
             None if self.upload && !self.parents.iter().all(|part| part.is_ascii()) => {
                 let usual: Vec<_> = self.parents.iter().map(|part| composed(part)).collect();
@@ -360,6 +357,12 @@ impl Job {
             Err(err) if err.kind() == io::ErrorKind::NotFound => None,
             Err(_) => return Err(LOCAL),
         };
+        if self.upload {
+            here.entries.extend(match &mut *remote {
+                Remote::Ftp(client) => unlisted(client, &here, remote_name)?,
+                Remote::Sftp(client) => client.unlisted(&here, remote_name)?,
+            });
+        }
         let server_file = find(&here, remote_name);
         if server_file.is_some_and(|entry| entry.directory) {
             return Err(EXISTS);

@@ -217,6 +217,8 @@ fn round_trip() {
     closed_port(&mut remote);
     unclear_names(&mut remote);
     abrupt_end(&mut remote, certificate.is_some());
+    strict_names(&mut remote);
+    hidden_names(&mut remote);
     if certificate.is_none() {
         links_and_quota(&mut remote);
     }
@@ -291,6 +293,81 @@ fn abrupt_end(remote: &mut Remote, secure: bool) {
     fs::write(local.join("up.bin"), b"up").unwrap();
     run(remote, local, &task("up.bin", true)).unwrap();
     assert_eq!(remote.browse(&original).unwrap().path, original);
+}
+
+// The folder "strict" refuses a rename onto a name that is taken (IIS, FileZilla Server). Nothing new can get the
+// name "locked.txt" there: the old file has to come back. For "stuck.txt" that is refused too, and the person reads
+// where the old file is.
+fn strict_names(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    remote.browse("strict").unwrap();
+    for (name, expected) in [
+        ("page.html", None),
+        ("locked.txt", Some(REMOTE)),
+        ("stuck.txt", Some(OLD_FILE)),
+    ] {
+        fs::write(local.join(name), b"new").unwrap();
+        let mut job = task(name, true);
+        assert!(matches!(
+            run(remote, local, &job),
+            Ok(Outcome::Conflict { .. })
+        ));
+        job.policy = Policy::Replace;
+        assert_eq!(run(remote, local, &job).err(), expected, "{name}");
+    }
+    let mut names: Vec<_> = remote.browse("").unwrap().entries;
+    names.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<_> = names.iter().map(|entry| entry.name.as_str()).collect();
+    let ["locked.txt", old, "page.html"] = names[..] else {
+        panic!("{names:?}");
+    };
+    assert!(old.starts_with("ozden-") && old.ends_with(".old"));
+    let (Remote::Ftp(client), name) = (&mut *remote, old.to_owned()) else {
+        unreachable!()
+    };
+    let directory = false;
+    edit_remote(client, Edit::Delete { name, directory }).unwrap();
+    remote.browse(&original).unwrap();
+}
+
+// The folder "hidden" does not show the names that begin with a dot (the default of vsftpd).
+fn hidden_names(remote: &mut Remote) {
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    let original = remote.browse("").unwrap().path;
+    let folder = remote.browse("hidden").unwrap();
+    assert!(folder.entries.is_empty());
+    fs::create_dir(local.join(".well-known")).unwrap();
+    for name in [".htaccess", ".link", ".new", ".well-known/new.txt"] {
+        fs::write(local.join(name), b"new").unwrap();
+    }
+    let mut file = task(".htaccess", true);
+    assert!(matches!(
+        run(remote, local, &file),
+        Ok(Outcome::Conflict { destination, .. }) if destination > 0
+    ));
+    file.policy = Policy::Skip;
+    assert!(matches!(run(remote, local, &file), Ok(Outcome::Skipped)));
+    file.policy = Policy::Replace;
+    run(remote, local, &file).unwrap();
+    assert_eq!(run(remote, local, &task(".link", true)).err(), Some(EXISTS));
+    assert!(matches!(
+        run(remote, local, &task(".new", true)),
+        Ok(Outcome::Done { .. })
+    ));
+    let mut known = task(".well-known", true);
+    known.directory = true;
+    assert!(matches!(
+        run(remote, local, &known),
+        Ok(Outcome::Folder { .. })
+    ));
+    assert_eq!(remote.browse("").unwrap().path, folder.path);
+    let mut nested = task("new.txt", true);
+    nested.parents = vec![".well-known".into()];
+    run(remote, local, &nested).unwrap();
+    remote.browse(&original).unwrap();
 }
 
 // The plain server lists with LIST, so a link is an "l" line; its folder "full" runs out of space.
@@ -410,6 +487,7 @@ fn ssh_transfer() {
         "Login failed. Check the username and password."
     );
     fixed_modes(&mut remote);
+    other_case(&mut remote);
     target.key = String::new();
     known_keys(&target, &hash);
 }
@@ -433,6 +511,31 @@ fn fixed_modes(remote: &mut Remote) {
         run(remote, root.path(), &copy("private.txt", Policy::Replace)).err(),
         Some(PERMISSIONS)
     );
+}
+
+// The disk of a server on Windows finds "Page.html" as "page.html" too, but its listing has only the first name.
+fn other_case(remote: &mut Remote) {
+    if !cfg!(windows) {
+        return;
+    }
+    let root = tempfile::tempdir().unwrap();
+    let local = root.path();
+    remote.browse("/").unwrap();
+    fs::create_dir(local.join("Case")).unwrap();
+    fs::write(local.join("Page.html"), b"first").unwrap();
+    let mut folder = task("Case", true);
+    folder.directory = true;
+    run(remote, local, &folder).unwrap();
+    run(remote, local, &task("Page.html", true)).unwrap();
+    folder.name = "case".into();
+    run(remote, local, &folder).unwrap();
+    let mut file = task("page.html", true);
+    assert!(matches!(
+        run(remote, local, &file),
+        Ok(Outcome::Conflict { destination, .. }) if destination > 0
+    ));
+    file.policy = Policy::Replace;
+    run(remote, local, &file).unwrap();
 }
 
 // The server has an RSA, an ECDSA and an Ed25519 key, and shows the last one unless another type is asked for.

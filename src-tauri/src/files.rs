@@ -46,6 +46,8 @@ const REMOTE: &str = "Server refused the operation. Check permissions and the fi
 const INVALID: &str = "Choose a valid file name.";
 const EXISTS: &str = "An item with that name already exists.";
 const CONFLICT: &str = "File exists";
+const OLD_FILE: &str =
+    "The file could not be replaced. The old one is on the server under a name like ozden-….old.";
 const TLS: &str = "TLS failed. Check the certificate and explicit FTPS support.";
 const SPACE: &str = "The server is out of space.";
 pub(crate) const PERMISSIONS: &str =
@@ -519,13 +521,8 @@ pub fn edit_local(path: &Path, edit: Edit) -> Result<()> {
     })
 }
 
-// Returns the permission bits of the file it replaces, when the listing shows them.
-fn check_target(
-    client: &mut Client,
-    listing: &Listing,
-    name: &str,
-    replace: bool,
-) -> Result<Option<u32>> {
+// The file of the listing that an upload replaces. None: the listing does not have the name.
+fn check_listed<'a>(listing: &'a Listing, name: &str, replace: bool) -> Result<Option<&'a Entry>> {
     if let Some(item) = listing.entries.iter().find(|item| item.name == name) {
         if item.directory {
             return Err(EXISTS);
@@ -533,7 +530,7 @@ fn check_target(
         if !replace {
             return Err(CONFLICT);
         }
-        return Ok(item.mode);
+        return Ok(Some(item));
     }
     if listing.links.iter().any(|link| link == name) {
         return Err(EXISTS);
@@ -542,15 +539,57 @@ fn check_target(
     if listing.unread.iter().any(|line| line.contains(name)) {
         return Err("Cannot verify the destination. The listing is incomplete.");
     }
-    if client.size(name).is_ok() && !replace {
-        return Err(CONFLICT);
-    }
     Ok(None)
 }
 
-fn remote_target(client: &mut Client, name: &str, replace: bool) -> Result<Option<u32>> {
+fn check_target(client: &mut Client, name: &str, replace: bool) -> Result<Listing> {
     let listing = entries(client)?;
-    check_target(client, &listing, name, replace)
+    if check_listed(&listing, name, replace)?.is_none() && !replace && client.size(name).is_ok() {
+        return Err(CONFLICT);
+    }
+    Ok(listing)
+}
+
+// WHY: a listing can leave a file out. vsftpd does not show ".htaccess", and a server on Windows has "Index.html"
+// when it shows "index.html". SIZE finds such a file; its own line tells a link and the permissions.
+fn unlisted(client: &mut Client, here: &Listing, name: &str) -> Result<Option<Entry>> {
+    if check_listed(here, name, true)?.is_some() || client.size(name).is_err() {
+        return Ok(None);
+    }
+    let lines = lines(client, &format!("LIST {name}")).unwrap_or_default();
+    let found = read_lines(String::new(), lines, false);
+    let same = |other: &str| other.to_lowercase() == name.to_lowercase();
+    if found.links.iter().any(|link| same(link)) {
+        return Err(EXISTS);
+    }
+    let line = found.entries.iter().find(|item| same(&item.name));
+    Ok(Some(Entry {
+        name: name.to_owned(),
+        directory: false,
+        size: 0,
+        modified: 0,
+        mode: line.and_then(|item| item.mode),
+    }))
+}
+
+// Whether the server opens the name as a folder of `here`. A link can lead to another path.
+fn opens(client: &mut Client, here: &Listing, name: &str) -> Result<bool> {
+    if !valid(&here.path) || client.cwd(name).is_err() {
+        return Ok(false);
+    }
+    let path = client.pwd();
+    client.cwd(&here.path).map_err(|_| NETWORK)?;
+    let expected = format!("{}/{name}", here.path.trim_end_matches('/'));
+    Ok(path.is_ok_and(|path| path.to_lowercase() == expected.to_lowercase()))
+}
+
+// The folder of an upload. One the listing does not show (".well-known") can be there already.
+fn make_folder(client: &mut Client, here: &Listing, name: String) -> Result<()> {
+    let linked = here.links.contains(&name);
+    match edit_remote(client, Edit::Create { name: name.clone() }) {
+        Err(error) if error != NETWORK && !linked && opens(client, here, &name)? => Ok(()),
+        result => result,
+    }
 }
 
 // A new upload gets the default mode of the server (644): a replaced private file
@@ -571,7 +610,7 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     match edit {
         Edit::Create { name } => client.mkdir(leaf(&name)?),
         Edit::Rename { name, to } => {
-            if let Err(error) = remote_target(client, leaf(&to)?, false) {
+            if let Err(error) = check_target(client, leaf(&to)?, false) {
                 return Err(if error == CONFLICT { EXISTS } else { error });
             }
             client.rename(leaf(&name)?, &to)
@@ -587,7 +626,29 @@ pub fn edit_remote(client: &mut Client, edit: Edit) -> Result<()> {
     .map_err(server_error)
 }
 
-// `here` is the listing of the current folder, read for this job a moment ago.
+// WHY: most servers on Windows (IIS, FileZilla Server) refuse a rename onto a name that is taken. There the old file
+// steps aside, and it is deleted only after the new one has the name; when that is refused, it gets its name back.
+fn rename_over(client: &mut Client, temporary: &str, name: &str) -> Result<()> {
+    let refused = match client.rename(temporary, name).map_err(server_error) {
+        Err(error) if error != NETWORK => error,
+        result => return result,
+    };
+    // A name nobody can guess: a web server can show the text of an old script to everybody.
+    let old = format!("ozden-{}.old", uuid::Uuid::new_v4());
+    match client.rename(name, old.as_str()).map_err(server_error) {
+        Err(NETWORK) => return Err(NETWORK),
+        Err(_) => return Err(refused),
+        Ok(()) => (),
+    }
+    if let Err(error) = client.rename(temporary, name).map_err(server_error) {
+        let back = client.rename(old.as_str(), name);
+        return Err(back.map_or(OLD_FILE, |()| error));
+    }
+    let _ = client.rm(&old);
+    Ok(())
+}
+
+// `here` is the listing of the current folder, read for this job a moment ago (an upload added what it left out).
 fn transfer(
     client: &mut Client,
     path: &Path,
@@ -602,7 +663,7 @@ fn transfer(
         }
         let source = File::open(path).map_err(|_| LOCAL)?;
         let expected = source.metadata().map_err(|_| LOCAL)?.len();
-        let mode = check_target(client, here, name, replace)?;
+        let mode = check_listed(here, name, replace)?.and_then(|item| item.mode);
         let temporary = format!("ozden-{}.part", uuid::Uuid::new_v4());
         let send = |client: &mut Client| -> Result<u64> {
             let mut data = client.put_with_stream(&temporary).map_err(server_error)?;
@@ -619,15 +680,18 @@ fn transfer(
             if expected != sent {
                 return Err("File size changed during transfer.");
             }
-            let listing = entries(client)?;
-            check_target(client, &listing, name, replace)?;
+            let listing = check_target(client, name, replace)?;
             if let Some(mode) = mode {
                 keep_mode(client, &listing, &temporary, mode)?;
             }
             flow.check()?;
-            client
-                .rename(temporary.as_str(), name)
-                .map_err(server_error)?;
+            if replace {
+                rename_over(client, &temporary, name)?;
+            } else {
+                client
+                    .rename(temporary.as_str(), name)
+                    .map_err(server_error)?;
+            }
             Ok(sent)
         };
         let result = send(client);

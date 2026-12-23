@@ -84,6 +84,16 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## Windows sunucusunda Değiştir ve listelenmeyen adlar · 2026-12-23 (yayımlanmadı)
+
+- **Değiştir:** yükleme geçici adla gelir, sonra asıl ada geçer. IIS ve FileZilla Server dolu bir ada geçişi reddeder; Değiştir orada hep "Sunucu işlemi reddetti" ile bitiyordu. Artık ret gelince eski dosya `ozden-….old` adına çekilir, yenisi yerine geçer, eskisi silinir (`rename_over()`, files.rs). İkinci geçiş de reddedilirse eskisi adını geri alır; o da olmazsa ileti eski dosyanın nerede olduğunu söyler. Dolu ada izin veren sunucularda yol aynı kaldı.
+- Önce eskisini silmek daha kısaydı, seçilmedi: yenisi yerine geçemezse geriye hiçbir şey kalmazdı. Bedeli: ad, iki komut arasında sunucuda kısa bir an yok; bağlantı tam o anda koparsa eski dosya `.old` adıyla kalır (README, Limits). Ad rastgele, çünkü bir web sunucusu `.old` uzantılı eski bir betiğin kaynağını herkese gösterebilir.
+- **Listelenmeyen ad:** vsftpd noktayla başlayanları listelemez; Windows sunucusunda `Index.html` ile listedeki `index.html` aynı dosyadır. Bunlar soru sorulmadan hata veriyordu. Artık yüklemeden önce ad `SIZE` ile sorulur, dosya varsa her zamanki soru çıkar; `LIST <ad>` bağlantıyı ve izinleri söyler (`unlisted()`). `LIST -a` seçilmedi: bazı sunucular `-a`'yı dosya adı sanır. Klasör zaten varsa (`.well-known`) içine yüklenir (`make_folder()`).
+- SFTP'de yalnız harf büyüklüğü farkı sorundu (Windows ve macOS sunucuları); aynı düzeltme `sftp.rs`'te.
+- Yeni bir dosyada FTP'ye fazladan komut gitmez (`SIZE` zaten soruluyordu), SFTP'ye bir `lstat` gider.
+- `checks/server.py` ve `checks/sftp.py` ilk kez Windows'ta çalıştı. İkisi de orada yarıda kalıyordu: biri bu hata yüzünden, gerisi test sunucularının kendi kusurlarından (izin bitleri, `\` ayracı, `pyftpdlib`'in yarıda bırakılan TLS indirmesi).
+- Denendi (winpc, Windows 11): FTP, FTPS ve SFTP denemeleri, Rust testleri, pencere denemesi ve hatanın görüldüğü pencere. Yeni adımlar düzeltmesiz kodda düşüyor. Denenmedi: gerçek IIS, FileZilla Server ve vsftpd; macOS, Linux.
+
 ## Uzun adlar ve ipucunun yeri · 2026-12-23 (yayımlanmadı)
 
 - Yeniden adlandırma, yeni klasör, farklı kaydet, site ve yer imi pencerelerinde 30 harften sonrası yazılmıyordu, uyarı da yoktu: kitin `TextField`'ı kendi başına 30'da durur. `ui/comp/dialog.js` kitin 22 Aralık sürümü oldu, sınırı kaldırır. Site ve yer imi adı 100 harfte durur, çünkü `sites.rs` daha uzununu kabul etmez.

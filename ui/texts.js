@@ -177,6 +177,7 @@ const translations = {
     "Login failed. Check the username and password.": "Oturum açılamadı. Kullanıcı adını ve parolayı kontrol et.",
     "The folder is not empty.": "Klasör boş değil.",
     "Cannot verify the destination. The listing is incomplete.": "Hedef doğrulanamadı. Klasörün tamamı okunamadı.",
+    "The file could not be replaced. The old one is on the server under a name like ozden-….old.": "Dosya değiştirilemedi. Eskisi sunucuda ozden-….old gibi bir adla duruyor.",
     "The server is out of space.": "Sunucuda yer kalmadı.",
     "The server stopped writing the file. Check its free space and quota.": "Sunucu dosyayı yazmayı yarıda bıraktı. Boş disk alanını ve kotasını kontrol et.",
     "The server could not keep the permissions of the file. Retry with Save as.": "Sunucu dosyanın izinlerini koruyamadı. Farklı kaydet ile yeniden dene.",

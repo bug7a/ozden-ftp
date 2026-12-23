@@ -12,6 +12,7 @@
 import os
 from pathlib import Path
 import socket
+import stat
 import subprocess
 import tempfile
 import time
@@ -41,6 +42,13 @@ def check(secure, window=False):
                 os.utime(path, (stamp, stamp))
             # A link in the folder must not stop an upload with another name.
             (root / "data" / "www").symlink_to(root / "data" / "timeline.txt")
+            # "strict" refuses a rename onto a name that is taken, "hidden" does not list a name with a dot.
+            for path in ("strict/page.html", "strict/locked.txt", "strict/stuck.txt", "hidden/.htaccess",
+                         "hidden/.well-known/old.txt"):
+                path = root / "data" / path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"old")
+            (root / "data/hidden/.link").symlink_to(root / "data/timeline.txt")
 
         (root / "data" / "mixed").mkdir()
         (root / "data" / "abrupt").mkdir()
@@ -61,6 +69,38 @@ def check(secure, window=False):
 
         # The disk of a Mac opens a name in any spelling. On a Linux server a name is its bytes.
         class ExactFiles(AbstractedFS):
+            # Windows keeps no permission bits, so the server remembers the ones it is given.
+            modes = {}
+
+            def chmod(self, path, mode):
+                super().chmod(path, mode)
+                self.modes[path] = mode
+
+            def with_mode(self, found, path):
+                if os.name != "nt" or path not in self.modes:
+                    return found
+                return os.stat_result((stat.S_IFMT(found.st_mode) | self.modes[path], *found[1:]))
+
+            def lstat(self, path):
+                return self.with_mode(super().lstat(path), path)
+
+            def stat(self, path):
+                return self.with_mode(super().stat(path), path)
+
+            # IIS and FileZilla Server refuse this. "locked.txt" takes only its own old file back, "stuck.txt" nothing.
+            def rename(self, src, dst):
+                name = Path(dst).name
+                refused = name == "stuck.txt" or name == "locked.txt" and not src.endswith(".old")
+                if self.cwd == "/strict" and (refused or os.path.lexists(dst)):
+                    raise FileExistsError(17, "File exists")
+                super().rename(src, dst)
+                self.modes[dst] = self.modes.pop(src, 0o666)
+
+            # vsftpd leaves these names out of the listing of a folder, but shows one that is asked for alone.
+            def listdir(self, path):
+                return [name for name in super().listdir(path)
+                        if not (Path(path).name == "hidden" and name.startswith("."))]
+
             def validpath(self, path):
                 path = Path(path)
                 return super().validpath(str(path)) and not any(
@@ -74,6 +114,11 @@ def check(secure, window=False):
             def format_mlsx(self, *args, **kwargs):
                 yield from super().format_mlsx(*args, **kwargs)
                 yield from mixed_mlsd if self.cwd == "/mixed" else ()
+
+        private = root / "data/hidden/.htaccess"
+        if not window:
+            private.chmod(0o600)
+            ExactFiles.modes[str(private)] = 0o600
 
         class Handler(TLS_FTPHandler if secure else FTPHandler):
             abstracted_fs = ExactFiles
@@ -102,7 +147,8 @@ def check(secure, window=False):
         class QuotaData(Handler.dtp_handler):
             # A folder named "full" runs out of space in the middle of an upload.
             def handle_read(self):
-                if self.receive and "/full/" in self.file_obj.name and self.tot_bytes_received > 65536:
+                full = self.receive and Path(self.file_obj.name).parent.name == "full"
+                if full and self.tot_bytes_received > 65536:
                     self._resp = ("552 Disk quota exceeded.", lambda *args, **kwargs: None)
                     self.close()
                     return
@@ -130,7 +176,10 @@ def check(secure, window=False):
                 # In the folder "abrupt" the data connection ends without the goodbye of TLS (close_notify).
                 def _do_ssl_shutdown(self):
                     if not self.cmd_channel or self.cmd_channel.fs.cwd != "/abrupt":
-                        return super()._do_ssl_shutdown()
+                        super()._do_ssl_shutdown()
+                        # On Windows pyftpdlib never lets go of a connection that the app has left.
+                        if os.name != "nt" or not self._ssl_closing:
+                            return
                     self._ssl_established = False
                     self.close()
 
@@ -182,8 +231,15 @@ def check(secure, window=False):
             if not window:
                 assert (root / "data/timeline.txt").read_bytes() == b"latest local"
                 assert (root / "data/unknown.txt").read_bytes() == b"newer remote"
-                assert not list((root / "data").rglob("ozden-*.part"))
-                assert (root / "data/www").is_symlink()
+                assert not list((root / "data").rglob("ozden-*"))
+                assert (root / "data/www").is_symlink() and (root / "data/hidden/.link").is_symlink()
+                assert (root / "data/strict/page.html").read_bytes() == b"new"
+                assert (root / "data/strict/locked.txt").read_bytes() == b"old"
+                assert private.read_bytes() == b"new"
+                assert ExactFiles.modes[str(private)] == 0o600
+                assert os.name == "nt" or stat.S_IMODE(private.stat().st_mode) == 0o600
+                known = root / "data/hidden/.well-known"
+                assert sorted(path.name for path in known.iterdir()) == ["new.txt", "old.txt"]
             if window:
                 if (source / "download" / "örnek.bin").read_bytes() != content:
                     raise ValueError("Desktop transfer changed the file")

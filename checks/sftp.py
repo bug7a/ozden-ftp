@@ -12,6 +12,7 @@
 import asyncio
 import os
 from pathlib import Path
+import stat
 import tempfile
 import asyncssh
 
@@ -50,16 +51,35 @@ async def check():
             return username == "test" and key == user.convert_to_public()
 
     class TestFiles(asyncssh.SFTPServer):
+        # Windows keeps no permission bits, so the server remembers the ones it is given.
+        modes = {b"/fixed/private.txt": 0o600}
+
+        def with_mode(self, attrs, path):
+            if os.name == "nt" and path in self.modes:
+                attrs.permissions = attrs.permissions & ~0o7777 | self.modes[path]
+            return attrs
+
+        def lstat(self, path):
+            return self.with_mode(asyncssh.SFTPAttrs.from_local(super().lstat(path)), path)
+
+        async def scandir(self, path):
+            async for item in super().scandir(path):
+                self.with_mode(item.attrs, path.rstrip(b"/") + b"/" + item.filename)
+                yield item
+
         def posix_rename(self, oldpath, newpath):
             if newpath.endswith(b"/keep.bin"):
                 raise asyncssh.SFTPOpUnsupported("No replacement")
-            return super().posix_rename(oldpath, newpath)
+            super().posix_rename(oldpath, newpath)
+            self.modes[newpath] = self.modes.pop(oldpath, 0o666)
 
         # A server over an object store: every file has the same permissions, and no change of them.
         def setstat(self, path, attrs):
             if b"/fixed/" in path:
                 raise asyncssh.SFTPOpUnsupported("No permissions")
-            return super().setstat(path, attrs)
+            super().setstat(path, attrs)
+            if attrs.permissions is not None:
+                self.modes[path] = stat.S_IMODE(attrs.permissions)
 
         # In the middle of a file: no space in the folder "full", the connection lost in "cut".
         def stop(self, file_obj, offset):

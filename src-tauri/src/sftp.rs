@@ -209,6 +209,37 @@ impl Ssh {
         }
     }
 
+    // A disk that ignores case has "Index.html" when its listing shows "index.html".
+    pub(super) fn unlisted(&self, here: &Listing, name: &str) -> Result<Option<Entry>> {
+        if here.entries.iter().any(|item| item.name == name) {
+            return Ok(None);
+        }
+        let path = self.cwd.join(leaf(name)?);
+        if self.destination(&path, false) != Err(CONFLICT) {
+            return Ok(None);
+        }
+        let stat = self.channel.lstat(&path).map_err(error)?;
+        Ok(Some(Entry {
+            name: name.to_owned(),
+            directory: false,
+            size: stat.size.unwrap_or_default(),
+            modified: stat.mtime.unwrap_or_default(),
+            mode: None,
+        }))
+    }
+
+    pub(super) fn make_folder(&self, name: String) -> Result<()> {
+        let path = self.cwd.join(leaf(&name)?);
+        self.edit(Edit::Create { name }).or_else(|error| {
+            let there = self.channel.lstat(&path).is_ok_and(|stat| stat.is_dir());
+            if there {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })
+    }
+
     pub fn edit(&self, edit: Edit) -> Result<()> {
         match edit {
             Edit::Create { name } => self.channel.mkdir(&self.cwd.join(leaf(&name)?), 0o755),
