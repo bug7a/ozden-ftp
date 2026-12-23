@@ -23,7 +23,7 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-use tauri::{ipc::Channel, Manager, RunEvent, State};
+use tauri::{ipc::Channel, window::Color, Manager, RunEvent, State, Theme};
 
 struct Session {
     local: PathBuf,
@@ -235,6 +235,23 @@ async fn third_party_notices(app: tauri::AppHandle) -> Result<String> {
     std::fs::read_to_string(path).map_err(|_| "Could not load licenses.")
 }
 
+// WHY: the web view is white until its page is drawn, for a second or two, in a dark system too. The window is made
+// hidden ("visible": false in tauri.conf.json), as only a window that is made knows the look of the system, and is
+// shown at once in the ground of its page (paper in ui/view.js).
+fn show_window(app: &tauri::App) -> tauri::Result<()> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or(tauri::Error::WindowNotFound)?;
+    let ground = match window.theme() {
+        Ok(Theme::Dark) => Color(0x1A, 0x1A, 0x19, 0xFF),
+        _ => Color(0xFF, 0xFF, 0xFF, 0xFF),
+    };
+    // (a window in the wrong color is better than none)
+    let _ = window.set_background_color(Some(ground));
+    window.show()?;
+    window.set_focus()
+}
+
 fn main() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "window-check")]
@@ -280,6 +297,7 @@ fn main() {
                 local,
                 remote: None,
             })));
+            show_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

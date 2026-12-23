@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
 const query = new URLSearchParams(location.search);
 const dark = query.has("dark") || (!query.has("light") && matchMedia("(prefers-color-scheme: dark)").matches);
 const styleName = dark ? "minimalDark" : "minimal";
+// (paper is also the color the window opens in: show_window() of src-tauri/src/main.rs)
 const colors = dark ? {
     paper: "#1A1A19", text: "#EDEDEB", muted: "#ADAFAF", line: White(.17), strip: "#232423",
     green: "#7FE3B5", red: "#FF9F93", folder: "#EFBA62", file: "#A0A8B4", blue: "#93BFFF",

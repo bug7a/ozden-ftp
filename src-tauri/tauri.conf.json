@@ -15,6 +15,7 @@
         "minWidth": 920,
         "minHeight": 510,
         "center": true,
+        "visible": false,
         "browserAcceleratorKeys": false
       }
     ],

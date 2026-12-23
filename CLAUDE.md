@@ -4,6 +4,10 @@ The standalone Cargo workspace is here. Keep the Tauri frontend in `ui/` and fil
 
 Keep the bundle identifier and the keyring service `io.github.bug7a.ozden-transfer` although the app is Ozden FTP: the saved sites and the passwords of the people who installed v0.3.2 are found by them. Change only the visible name.
 
+The icons come from one picture, `logo/ozden-ftp.png`: after a change of it run `tools/make-icons.sh`, never edit the files of `src-tauri/icons/` by hand. Only macOS wants room around the square (`icon.icns`); on Windows and Linux it goes from edge to edge. The first PNG of `bundle.icon` is the icon of the window on Linux: the 128 px one stays first.
+
+The window is made hidden and shown by `show_window()` of `src-tauri/src/main.rs` in the ground of the page, so a dark system sees no white window. A new `paper` in `ui/view.js` goes there too.
+
 ## Screenshots in the OzdenUI checkout
 
 Use OzdenUI's existing screenshot tool. Its root is the parent of the tool folder. To keep captures in this project, copy the two tool files into a local ignored directory on first use and set the root of that copy to this project.

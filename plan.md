@@ -84,6 +84,14 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## Açılış rengi ve simgeler · 2026-12-23 (yayımlanmadı)
+
+- **Açılış:** koyu temada pencere önce beyaz geliyordu; web görünümü sayfası çizilene kadar beyazdır. Pencere artık gizli yapılır (`"visible": false`), sistemin teması sorulur, zemin sayfanın rengine boyanır ve hemen gösterilir (`show_window()`, main.rs). Sayfanın yüklenmesi beklenmez: o yol pencereyi daha da geç gösterirdi. Ozden DB ile aynı yol.
+- Ölçüm (winpc, koyu Windows 11, ilk karelerden): 0.3.5 pencere açıldıktan sonra 0,6-1,4 s'ye kadar beyaz; yenisinde dört açılışın hiçbirinde beyaz kare yok, arayüz pencereden 0,3-0,4 s sonra geliyor. Bedeli: sıcak açılışta pencerenin kendisi 0,05-0,35 s yerine 0,4-0,45 s'de görünüyor.
+- **Simgeler:** kare, Windows'un `.ico`'sunda ve Linux'un PNG'lerinde alanın yalnız %75-78'ini dolduruyordu; o boşluk macOS'un kuralı. Artık kenardan kenara, köşeleri yuvarlak. `icon.icns` ve `ui/images/logo.png` aynı kaldı. `tools/make-icons.sh` hepsini `logo/ozden-ftp.png`'den yapar.
+- Linux'ta pencerenin simgesi `bundle.icon`'un ilk PNG'sidir: 32 px yerine 128 px başa alındı. `build.rs` `icons/` klasörünü izler; cargo yeni simgeyi kendiliğinden fark etmiyordu.
+- Denendi (winpc, Windows 11): Rust testleri (8 geçti, 4'ü sunucu, exFAT ya da anahtarlık istediği için atlandı), pencere denemesi, açılış kareleri, başlık çubuğundaki simge. Denenmedi: macOS ve Linux (derlenmedi de), `checks/server.py`'nin sunucu bölümü ve `checks/sftp.py` (aktarım kodu değişmedi), kurulum paketi.
+
 ## SourceForge · 2026-12-19
 
 - https://sourceforge.net/projects/ozden-ftp/ (hesap `bug7a`), Buğra'nın isteğiyle ("Başla: 1, 2A, 3, 4"). GitHub'ın içe aktarma aracıyla yalnız sürüm dosyaları alındı; 0.3.5 dışındaki üç klasör silindi (0.3.2 eski "Ozden Transfer" adıyla). Destek bağlantısı GitHub Issues.
