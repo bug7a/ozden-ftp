@@ -84,11 +84,18 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## 0.3.7'den sonra: Mac'te deneme ve klavye çerçevesi · 2026-12-23 (sonraki sürümde)
+
+- **0.3.7'nin Mac paketi denendi** (macOS 27.0.1, Apple Silicon): dmg'den kuruldu, gerçek pencere erişilebilirlik arayüzüyle kullanıldı. FTP ve SFTP ile iki yöne 39'ar öğe (Türkçe adlar, boş klasör, 20 MB'lık dosya) birebir aynı gitti; `images` → `Images`, sunucuda ve Mac'te yalnız harf büyüklüğü değişen ad, 300 harflik ad doğru. Sunucular aynı Mac'teydi. FTPS denenmedi: deneme sertifikasına sistemin güvenmesi gerekir. Uygulama boş bir `HOME` ile açıldı, kayıtlı sitelere dokunulmadı.
+- **Klavye çerçevesi:** koyu temada açık renkli "Bağlan" düğmesinin çerçevesi zor görülüyordu (düğmeye göre 1,9:1, artık 3:1). `ui/comp/smart-button.js` kitin bugünkü kopyası oldu; o, çerçevenin rengini düğmeye ve zemine göre seçer. Koyu ve açık temada başka hiçbir piksel değişmedi. Kitin öteki dosyaları yenilenmedi.
+- İngilizce arayüz tek öğe için "1 items" yazıyordu, artık "1 item" (`itemCount()`, texts.js).
+- Denendi: winpc'de pencere denemesi.
+
 ## 0.3.7 sürümü · 2026-12-23
 
 - Aşağıdaki başlık (`v0.3.7`, `e042d72`). Boyutlar 0.3.6 ile aynı. Site yenilendi (gh-pages `0e6a23b`): sürüm ve önizleme resmi. Sitenin kit kopyaları (`basic/`, `comp/`) bilerek 0.3.6'daki hâlinde kaldı: kitte o sırada kaydedilmemiş bir iş vardı.
 - Denendi: winpc'de (Windows 11) son kodla bütün denetimler ve pencere denemesi, 0.3.6'nın üstüne sessiz kurulum ve kurulan pencerenin açılışı; `try-deb.yml`: Ubuntu 22.04 ve 24.04; iki dmg'nin sürümü, kimliği ve imzası; yayındaki dokuz dosyanın bağlantısı.
-- Denenmedi: bu sürümün Mac paketlerini açmak (pencere kodu 0.3.6 ile aynı, o açılmıştı), macOS ve Linux'ta aktarımlar, `.msi`, `.rpm`, AppImage.
+- Yayından önce denenmedi: Mac paketlerini açmak (sonra denendi, yukarıda; Intel paketi açılmadı), Linux'ta aktarımlar, `.msi`, `.rpm`, AppImage.
 - GitHub o gün Mac makinesi bulamadı ("The job was not acquired by Runner"): Apple Silicon işi üç kez düştü, dördüncüde derlendi. Çözümü `gh run rerun <numara> --failed`: aynı etiketten yalnız düşen işi yeniden yapar, taslaktaki öteki dosyalar kalır.
 
 ## SFTP'de derin klasörler ve yalnız harf büyüklüğü farklı adlar · 2026-12-23
