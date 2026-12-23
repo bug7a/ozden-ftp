@@ -114,7 +114,7 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
 
 ## Limits
 
-- Version 0.3.6 supports passive FTP, explicit FTPS and SFTP. Implicit FTPS is not supported. FTPS uses TLS 1.2: every
+- Version 0.3.7 supports passive FTP, explicit FTPS and SFTP. Implicit FTPS is not supported. FTPS uses TLS 1.2: every
   data connection resumes the TLS session of the login (what vsftpd asks by default), so a server that accepts only
   TLS 1.3 can not be used. The next steps are in the [plan](plan.md) (Turkish).
 - Transfers are written to a temporary file. To upload, the server must let you create and rename files. When an SFTP
@@ -184,10 +184,10 @@ PYTHONPATH=.checks/ssh python3 checks/sftp.py
 
 The first Python check tries folders, conflicts, a cancel, the end of an interrupted download, names in two spellings,
 names and lines that can not be read, a closed data port, a data connection that ends without the TLS message, a server
-that refuses to replace a file, one that ignores letter case and one that does not list `.htaccess` on FTP and FTPS. The second one tries a multiple
-selection, the queue, a retry, a drop from the desktop and transfers both ways in the real Tauri window; the window
-closes at the end. Only the temporary Rust test connection trusts the test certificate: the certificate store of the
-system is not changed.
+that refuses to replace a file, one that ignores letter case and one that does not list `.htaccess` on FTP and FTPS. The
+second one tries a multiple selection, the queue, a retry, a drop from the desktop and transfers both ways in the real
+Tauri window; the window closes at the end. Only the temporary Rust test connection trusts the test certificate: the
+certificate store of the system is not changed.
 
 The SFTP check copies files on a temporary server with a password and with a key file protected by a passphrase. It
 checks that an existing destination is replaced, that the first contents stay when the server refuses the change, that
