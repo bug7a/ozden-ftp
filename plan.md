@@ -90,6 +90,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - **Klavye çerçevesi:** koyu temada açık renkli "Bağlan" düğmesinin çerçevesi zor görülüyordu (düğmeye göre 1,9:1, artık 3:1). `ui/comp/smart-button.js` kitin bugünkü kopyası oldu; o, çerçevenin rengini düğmeye ve zemine göre seçer. Koyu ve açık temada başka hiçbir piksel değişmedi. Kitin öteki dosyaları yenilenmedi.
 - İngilizce arayüz tek öğe için "1 items" yazıyordu, artık "1 item" (`itemCount()`, texts.js).
 - Denendi: winpc'de pencere denemesi.
+- Karar (kullanıcı): bu iki küçük düzeltme için 0.3.8 çıkarılmaz, birkaç iş daha birikince birlikte çıkar. Yayındaki 0.3.7 notunun "denendi" cümlesi Mac denemesine göre düzeltildi.
 
 ## 0.3.7 sürümü · 2026-12-23
 
