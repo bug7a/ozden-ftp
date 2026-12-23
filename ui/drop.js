@@ -86,7 +86,7 @@ function createGhost(entries, x, y) {
             css: { boxShadow: many ? stack + ", " + lift : lift, transformOrigin: "0 0" },
         });
             entryMark(first.name, first.directory);
-            const text = many ? entries.length + " " + tx("items") : first.name;
+            const text = many ? itemCount(entries.length) : first.name;
             caption(text, { fontSize: 13, textColor: colors.text, ellipsis: 1, css: { maxWidth: GHOST_NAME_WIDTH + "px" } });
         endGroup();
     });
@@ -165,7 +165,7 @@ function dropFiles(paths) {
         const entries = found.filter(Boolean);
         const skipped = found.length - entries.length;
         if (!entries.length) throw new Error("Links and unsupported names can not be uploaded.");
-        let count = entries.length + " " + tx("items");
+        let count = itemCount(entries.length);
         if (skipped) count += " · " + skipped + " " + tx("skipped");
         const accepted = await Dialog.confirm({ styleName, titleText: tx("Upload dropped items?"),
             messageText: count + " → " + app.host.getValue() + " · " + app.remote.path,

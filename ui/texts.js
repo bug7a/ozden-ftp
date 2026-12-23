@@ -152,6 +152,7 @@ const translations = {
     "Modified": "Değişiklik tarihi",
     "Folder is empty": "Klasör boş",
     "No matches": "Eşleşme yok",
+    "item": "öğe",
     "items": "öğe",
     "skipped": "atlanmış",
     "Ready": "Hazır",
@@ -190,6 +191,10 @@ const translations = {
 
 function tx(key) {
     return isTurkish && Object.hasOwn(translations, key) ? translations[key] : key;
+}
+
+function itemCount(count) {
+    return count + " " + tx(count === 1 ? "item" : "items");
 }
 
 const locale = isTurkish ? "tr-TR" : "en-GB";

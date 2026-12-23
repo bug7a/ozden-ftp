@@ -50,7 +50,7 @@ function paintPane(pane) {
     pane.more.setEnabled(Number(ready && selected.length === 1));
     const canSend = ready && app.connected && app.local.path && selected.length;
     pane.send.setEnabled(canSend ? 1 : 0);
-    let count = pane.table.shownRows.length + " " + tx("items");
+    let count = itemCount(pane.table.shownRows.length);
     if (pane.skipped) count += " · " + pane.skipped + " " + tx("skipped");
     if (selected.length === 1) count += "     ·     " + selected[0].name;
     if (selected.length > 1) count += " · " + selected.length + " " + tx("selected");
