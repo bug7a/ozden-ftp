@@ -114,7 +114,7 @@ the app. Canceled transfers and interrupted uploads start again from the beginni
 
 ## Limits
 
-- Version 0.3.5 supports passive FTP, explicit FTPS and SFTP. Implicit FTPS is not supported. FTPS uses TLS 1.2: every
+- Version 0.3.6 supports passive FTP, explicit FTPS and SFTP. Implicit FTPS is not supported. FTPS uses TLS 1.2: every
   data connection resumes the TLS session of the login (what vsftpd asks by default), so a server that accepts only
   TLS 1.3 can not be used. The next steps are in the [plan](plan.md) (Turkish).
 - Transfers are written to a temporary file. To upload, the server must let you create and rename files. When an SFTP

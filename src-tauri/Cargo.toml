@@ -1,6 +1,6 @@
 [package]
 name = "ozden-ftp"
-version = "0.3.5"
+version = "0.3.6"
 edition = "2021"
 rust-version = "1.90"
 authors = ["Bugra Ozden"]
