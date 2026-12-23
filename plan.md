@@ -84,6 +84,15 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
+## SFTP'de derin klasörler ve yalnız harf büyüklüğü farklı adlar · 2026-12-23
+
+- **Yavaşlık:** SFTP'de her dosya için yoldaki bütün klasörler baştan listeleniyordu. Artık FTP'deki gibi derindeki klasöre bir kerede girilir (`enter()`, batch.rs ve sftp.rs). 62 ms'lik hatta küçük bir dosya, beş klasör içeride: 2,6 → 0,75 sn; derinlik artık fark etmiyor. Yoldaki bir bağlantı yine reddedilir: sunucunun verdiği gerçek yol istenenle karşılaştırılır (harf büyüklüğü sayılmaz).
+- **`images` ve `Images`:** harf büyüklüğünü ayırmayan SFTP sunucusunda içindeki dosyalar reddediliyordu; aynı değişiklik çözdü.
+- **Yalnız harf büyüklüğünü değiştiren ad:** böyle sunucularda "Bu adla bir öğe zaten var." deniyordu. Listede yeni ad yoksa bulunan dosya kendisidir. Windows'taki gerçek OpenSSH sade ad değiştirmeyi yine reddediyor, `posix-rename` ile kabul ediyor (winpc'nin sunucusuna soruldu); ret gelince o denenir.
+- **Yerelde geçersiz ya da çok uzun ad** artık aynı yanlış nedeni değil, "geçerli bir dosya adı seç" iletisini verir.
+- **Mac'te küçültülmüş pencere durmuyor:** WebKit arka plandaki sayfayı durdurabilir diye şüphelenilmişti (`backgroundThrottling`). Bu Mac'te iki kopya 11 dakika küçültülmüş hâlde yan yana gönderdi: bugünkü ayarla 1.600'den çok dosya, durdurma kapalıyken aynı hız. Ayar eklenmedi.
+- Denendi (winpc, Windows 11): FTP, FTPS ve SFTP denemeleri, Rust testleri, pencere denemesi. Yeni adımlar eski kodda düşüyor. Denenmedi: gerçek IIS; macOS ve Linux'ta bu düzeltmeler.
+
 ## 0.3.6 sürümü · 2026-12-23
 
 - Aşağıdaki dört başlık (`v0.3.6`, `ce26ca8`). Boyutlar 0.3.5 ile neredeyse aynı (`.msi` 5,0 → 5,1 MB, `.deb` 6,0 → 6,1 MB). Site yenilendi (gh-pages `709278d`): sürüm, boyutlar, 0.3.6'nın penceresiyle demo.
