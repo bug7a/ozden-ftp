@@ -84,7 +84,15 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - macOS arm64 için 0.3.0 paketi üretildi. Yerel imza denetimi geçti. Apple dağıtım onayı alınmadı. Genel erişime açık sunucular, Windows ve Linux henüz denenmedi.
 - Sonraki adım 4. aşamadaki dizin karşılaştırması ve değişiklik önizlemesi.
 
-## FileZilla Server ile deneme, iptal ve bırakılan bağlantılar · 2026-12-23 (yayımlanmadı)
+## 0.3.6 sürümü · 2026-12-23
+
+- Aşağıdaki dört başlık (`v0.3.6`, `ce26ca8`). Boyutlar 0.3.5 ile neredeyse aynı (`.msi` 5,0 → 5,1 MB, `.deb` 6,0 → 6,1 MB). Site yenilendi (gh-pages `709278d`): sürüm, boyutlar, 0.3.6'nın penceresiyle demo.
+- Denendi: winpc'de (Windows 11) son kodla bütün denetimler ve pencere denemesi, 0.3.5'in üstüne sessiz kurulum (tek kayıt, 0.3.6), kurulan uygulamanın penceresi; `try-deb.yml`: Ubuntu 22.04 ve 24.04; iki dmg'nin sürümü ve kimliği; yayındaki dokuz dosyanın bağlantısı.
+- **Mac paketi GitHub'ın Mac'inde açıldı** (macOS 15, Apple Silicon, açık ve koyu tema): pencere artık gizli başladığı için hiç açılmamış bir paket yayımlanmadı. Bunun için geçici bir dal kullanıldı ve silindi.
+- Denenmedi: macOS ve Linux'ta aktarımlar, Intel dmg'sini açmak, `.msi`, `.rpm`, AppImage.
+- Sürüm notunda bilinen bir eksik yazılı: harf büyüklüğünü ayırmayan bir SFTP sunucusunda klasörün adı farklı harflerle duruyorsa içindeki dosyalar reddediliyor.
+
+## FileZilla Server ile deneme, iptal ve bırakılan bağlantılar · 2026-12-23
 
 - winpc'ye FileZilla Server 1.13.2 kuruldu (Chocolatey paketinden, özeti ve imzası doğrulandı) ve uygulama ona karşı denendi: `exercise()` FTP ve FTPS ile, sonra gerçek pencere.
 - **Dolu ada geçişi kabul ediyor.** Aşağıdaki maddede "reddeder" diye anılması eski 0.9 sürümünün kaydına dayanıyordu; söz düzeltildi. Reddeden: IIS (Microsoft'un belgesine göre, denenmedi) ve Windows'ta `pyftpdlib`.
@@ -94,7 +102,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - **Bırakılan öğeler:** aralarında bir bağlantı ya da desteklenmeyen ad varsa hepsi reddediliyordu. Artık listelerdeki gibi atlanır, sayısı onay penceresinde yazar.
 - Denendi (winpc): `checks/server.py`, `checks/sftp.py`, Rust testleri, pencere denemesi, FileZilla Server (FTP ve FTPS dörder kez). Denenmedi: IIS, vsftpd, macOS, Linux.
 
-## Windows sunucusunda Değiştir ve listelenmeyen adlar · 2026-12-23 (yayımlanmadı)
+## Windows sunucusunda Değiştir ve listelenmeyen adlar · 2026-12-23
 
 - **Değiştir:** yükleme geçici adla gelir, sonra asıl ada geçer. IIS dolu bir ada geçişi reddeder; Değiştir orada hep "Sunucu işlemi reddetti" ile bitiyordu. Artık ret gelince eski dosya `ozden-….old` adına çekilir, yenisi yerine geçer, eskisi silinir (`rename_over()`, files.rs). İkinci geçiş de reddedilirse eskisi adını geri alır; o da olmazsa ileti eski dosyanın nerede olduğunu söyler. Dolu ada izin veren sunucularda yol aynı kaldı.
 - Önce eskisini silmek daha kısaydı, seçilmedi: yenisi yerine geçemezse geriye hiçbir şey kalmazdı. Bedeli: ad, iki komut arasında sunucuda kısa bir an yok; bağlantı tam o anda koparsa eski dosya `.old` adıyla kalır (README, Limits). Ad rastgele, çünkü bir web sunucusu `.old` uzantılı eski bir betiğin kaynağını herkese gösterebilir.
@@ -104,7 +112,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - `checks/server.py` ve `checks/sftp.py` ilk kez Windows'ta çalıştı. İkisi de orada yarıda kalıyordu: biri bu hata yüzünden, gerisi test sunucularının kendi kusurlarından (izin bitleri, `\` ayracı, `pyftpdlib`'in yarıda bırakılan TLS indirmesi).
 - Denendi (winpc, Windows 11): FTP, FTPS ve SFTP denemeleri, Rust testleri, pencere denemesi ve hatanın görüldüğü pencere. Yeni adımlar düzeltmesiz kodda düşüyor. Denenmedi: gerçek IIS ve vsftpd; macOS, Linux.
 
-## Uzun adlar ve ipucunun yeri · 2026-12-23 (yayımlanmadı)
+## Uzun adlar ve ipucunun yeri · 2026-12-23
 
 - Yeniden adlandırma, yeni klasör, farklı kaydet, site ve yer imi pencerelerinde 30 harften sonrası yazılmıyordu, uyarı da yoktu: kitin `TextField`'ı kendi başına 30'da durur. `ui/comp/dialog.js` kitin 22 Aralık sürümü oldu, sınırı kaldırır. Site ve yer imi adı 100 harfte durur, çünkü `sites.rs` daha uzununu kabul etmez.
 - Duran farenin altına bir düğme gelince (örneğin bir pencere kapanınca) ipucu sol üst köşede çıkıyordu. `ui/comp/tooltip.js` kitin 23 Aralık sürümü oldu.
@@ -112,7 +120,7 @@ Bu kapsam günlük tek dosya işi için yeterli. Aşağıdaki adımlar ilk sür�
 - Pencere denemesine iki adım eklendi: ipucunun yeri ve 30 harften uzun adla klasör. İkisi de eski kopyalarla düşüyor. Deneme Windows'u artık `navigator.platform` ile tanır.
 - Denendi: winpc'de pencere denemesinin tamamı. Denenmedi: macOS, Linux.
 
-## Açılış rengi ve simgeler · 2026-12-23 (yayımlanmadı)
+## Açılış rengi ve simgeler · 2026-12-23
 
 - **Açılış:** koyu temada pencere önce beyaz geliyordu; web görünümü sayfası çizilene kadar beyazdır. Pencere artık gizli yapılır (`"visible": false`), sistemin teması sorulur, zemin sayfanın rengine boyanır ve hemen gösterilir (`show_window()`, main.rs). Sayfanın yüklenmesi beklenmez: o yol pencereyi daha da geç gösterirdi. Ozden DB ile aynı yol.
 - Ölçüm (winpc, koyu Windows 11, ilk karelerden): 0.3.5 pencere açıldıktan sonra 0,6-1,4 s'ye kadar beyaz; yenisinde dört açılışın hiçbirinde beyaz kare yok, arayüz pencereden 0,3-0,4 s sonra geliyor. Bedeli: sıcak açılışta pencerenin kendisi 0,05-0,35 s yerine 0,4-0,45 s'de görünüyor.
